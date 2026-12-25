@@ -5,6 +5,7 @@ import * as THREE from '../vendor/three.module.js';
 import { TILE, WALL_H } from '/shared/constants.js';
 import { RNG } from '/shared/rng.js';
 import { createXenomorphRig } from './xenomorph.js';
+import { createLatchlingRig } from './latchling.js';
 
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
 const X_AXIS = new THREE.Vector3(1, 0, 0);
@@ -163,6 +164,14 @@ export class ModelKit {
     mats.xenoFlesh = pbr(t.flesh, { metalness: 0.08, roughness: 0.72, envMapIntensity: 0.35, color: 0x8a4e62, normalScale: 0.9 });
     mats.xenoTeeth = solid(0xa9a998, { roughness: 0.32, metalness: 0.28, env: 0.4 });
     mats.xenoTendon = solid(0x1b232b, { roughness: 0.62, metalness: 0.28, env: 0.45 });
+
+    // Latchling Stage I: pale wet flesh, dark membranes, hooked bone claws.
+    mats.latchFlesh = pbr(t.flesh, { metalness: 0.06, roughness: 0.64, envMapIntensity: 0.4, color: 0x9c6a56, normalScale: 0.85, vertexColors: true });
+    mats.latchPale = pbr(t.flesh, { metalness: 0.04, roughness: 0.58, envMapIntensity: 0.42, color: 0xc69a7c, normalScale: 0.8, vertexColors: true });
+    mats.latchMembrane = pbr(t.flesh, { metalness: 0.08, roughness: 0.56, envMapIntensity: 0.45, color: 0x7e2a22, normalScale: 0.9, vertexColors: true });
+    mats.latchLung = pbr(t.flesh, { metalness: 0.05, roughness: 0.62, envMapIntensity: 0.4, color: 0xb05c4c, normalScale: 0.9, vertexColors: true });
+    mats.latchClaw = pbr(t.chitin, { metalness: 0.32, roughness: 0.36, envMapIntensity: 0.55, color: 0xcdb898, normalScale: 0.5, vertexColors: true });
+    mats.latchTendon = pbr(t.chitin, { metalness: 0.18, roughness: 0.68, envMapIntensity: 0.35, color: 0x4a3a34, normalScale: 0.8, vertexColors: true });
 
     // Clean white shuttle interior materials
     mats.shuttleWhite = solid(0xeef2f6, { roughness: 0.46, metalness: 0.12, env: 0.48 });
@@ -722,8 +731,9 @@ export class ModelKit {
   }
 
   // ---------------- enemies ----------------
-  // Single enemy type: the rigged Xenomorph XX-121 ported from the specimen model.
+  // Rigged specimen enemies: Xenomorph XX-121 and Latchling Stage I.
   createEnemy(type = 'xenomorph', id = 1) {
+    if (type === 'latchling') return createLatchlingRig(this.mats, id);
     return createXenomorphRig(this.mats, id);
   }
 

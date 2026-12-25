@@ -3,7 +3,7 @@
 // models, dynamic shadows, HDR bloom + post-processing, VFX pools and a
 // separate lit viewmodel scene.
 import * as THREE from '../vendor/three.module.js';
-import { TILE, WALL_H, EYE_HEIGHT, SECTOR_DEFS } from '/shared/constants.js';
+import { TILE, WALL_H, EYE_HEIGHT, SECTOR_DEFS, ENEMY_KEYS } from '/shared/constants.js';
 import { cellToWorld } from '/shared/mapgen.js';
 import { RNG } from '/shared/rng.js';
 import { buildTextures } from './textures.js';
@@ -51,6 +51,8 @@ function sampleBuf(samples, t) {
         x: a.x + (b.x - a.x) * f,
         z: a.z + (b.z - a.z) * f,
         yaw: a.yaw + angleDiff(b.yaw, a.yaw) * f,
+        y: (a.y || 0) + ((b.y || 0) - (a.y || 0)) * f,
+        act: (a.act || 0) + ((b.act || 0) - (a.act || 0)) * f,
       };
     }
   }
@@ -1506,24 +1508,24 @@ export class Renderer {
     // Enemies
     const seenThis = new Set();
     for (const e of snap.e) {
-      const [id, typeIdx, x, z, yaw, hp, maxHp] = e;
+      const [id, typeIdx, x, z, yaw, hp, maxHp, y = 0, act = 0] = e;
       seenThis.add(id);
       let entry = this.enemies.get(id);
       if (!entry || entry.dead) {
-        const type = 'xenomorph';
+        const type = ENEMY_KEYS[typeIdx] || 'xenomorph';
         const rig = this.kit.createEnemy(type, id);
         entry = {
           group: rig.root, rig, samples: [], seen: this.nowLocal, dead: false,
           type, maxHp, hp, attack: 0, hit: 0, speed: 0, lastX: x, lastZ: z, fresh: true,
         };
-        entry.group.position.set(x, 0, z);
+        entry.group.position.set(x, y || 0, z);
         entry.group.rotation.y = yaw;
         this.scene.add(entry.group);
         this.enemies.set(id, entry);
       }
       entry.seen = this.nowLocal;
       entry.hp = hp; entry.maxHp = maxHp;
-      entry.samples.push({ t: this.nowLocal, x, z, yaw });
+      entry.samples.push({ t: this.nowLocal, x, z, yaw, y, act });
       if (entry.samples.length > 14) entry.samples.shift();
     }
     // Remove stale entities
@@ -2121,7 +2123,7 @@ export class Renderer {
       const rawSpeed = Math.hypot(dx, dz) / Math.max(dt, 1e-3);
       entry.speed += (Math.min(12, rawSpeed) - entry.speed) * Math.min(1, dt * 8);
       entry.lastX = s.x; entry.lastZ = s.z;
-      entry.group.position.set(s.x, 0, s.z);
+      entry.group.position.set(s.x, s.y || 0, s.z);
       entry.group.rotation.y = s.yaw;
       if (entry.fresh) {
         entry.fresh = false;
@@ -2129,7 +2131,7 @@ export class Renderer {
       }
       entry.attack = Math.max(0, entry.attack - dt * 1.7);
       entry.hit = Math.max(0, entry.hit - dt * 5);
-      entry.rig.anim(dt, time, { speed: entry.speed, attack: entry.attack, hit: entry.hit });
+      entry.rig.anim(dt, time, { speed: entry.speed, attack: entry.attack, hit: entry.hit, leap: s.act || 0 });
       // subtle flinch scale
       const hitK = entry.hit * 0.06;
       entry.group.scale.setScalar(1 + hitK);

@@ -13,7 +13,7 @@ import { footprint, findSpot, canPlace, occupancy } from '../shared/grid.js';
 import * as C from '../shared/constants.js';
 import * as db from './db.js';
 
-const ENEMY_KEYS = ['xenomorph'];
+const ENEMY_KEYS = C.ENEMY_KEYS;
 const WALL_OFFSET = 1.35;
 
 function dist2(ax, az, bx, bz) { const dx = ax - bx, dz = az - bz; return dx * dx + dz * dz; }
@@ -196,6 +196,7 @@ export class Room {
     this.players = new Map(); // playerId -> P
     this.enemies = [];
     this.nextEnemyId = 1;
+    this.directorSpawns = 0;
     this.flares = [];
     this.spawnTimer = 3.0;
     this.directorRng = new RNG(seed + ':director');
@@ -392,7 +393,7 @@ export class Room {
         ms: this.missionStarted ? 1 : 0,
         cd: this.countdownEnd ? Math.max(0, this.countdownEnd - Date.now()) : -1,
         opened: [...this.containers.values()].filter((c) => c.opened).map((c) => ({ id: c.id, type: c.type, items: c.items.map(publicItem) })),
-        enemies: this.enemies.map((e) => [e.id, ENEMY_KEYS.indexOf(e.type), r2(e.x), r2(e.z), r3(e.yaw), e.hp, e.maxHp]),
+        enemies: this.enemies.map((e) => [e.id, ENEMY_KEYS.indexOf(e.type), r2(e.x), r2(e.z), r3(e.yaw), e.hp, e.maxHp, r2(e.y || 0), r3(e.leap ? e.leap.t : 0)]),
         flares: this.flares.filter((f) => f.until > Date.now()),
       },
       inv: this.invPayload(P),
@@ -648,7 +649,7 @@ export class Room {
       cd: this.countdownEnd ? Math.max(0, this.countdownEnd - stateNow) : -1,
       fr: this.frenzy,
       p,
-      e: this.enemies.map((e) => [e.id, ENEMY_KEYS.indexOf(e.type), r2(e.x), r2(e.z), r3(e.yaw), Math.round(e.hp), e.maxHp]),
+      e: this.enemies.map((e) => [e.id, ENEMY_KEYS.indexOf(e.type), r2(e.x), r2(e.z), r3(e.yaw), Math.round(e.hp), e.maxHp, r2(e.y || 0), r3(e.leap ? e.leap.t : 0)]),
       tu: this.turrets.map((t) => [t.online ? 1 : 0, t.ammo > 0 ? 1 : 0, t.targetId || '']),
     };
   }
@@ -1396,7 +1397,7 @@ export class Room {
       hp: def.hp, maxHp: def.hp, radius: def.radius, height: def.height,
       speed: def.speed, dmg: def.dmg, attackCd: def.attackCd,
       nextAttack: 0, path: null, pathAt: 0, pathTargetCell: '',
-      targetId: null,
+      targetId: null, y: 0, leap: null,
     };
     this.enemies.push(E);
     this.emit('spawn', { id: E.id, type, x: r2(x), z: r2(z) });
@@ -1438,6 +1439,112 @@ export class Room {
     return path;
   }
 
+  simLatchling(E, target, dToTarget, now, dt) {
+    const def = C.ENEMY_TYPES[E.type] || C.ENEMY_TYPES.latchling;
+    const face = (tx, tz) => {
+      const dx = tx - E.x, dz = tz - E.z;
+      if (Math.hypot(dx, dz) > 1e-4) E.yaw = Math.atan2(-dx, -dz);
+    };
+    if (E.leap) {
+      const L = E.leap;
+      L.t += dt;
+      const airStart = L.coil;
+      const airEnd = L.coil + L.air;
+      const end = airEnd + L.recover;
+      if (!L.launched && L.t >= airStart) {
+        L.launched = true;
+        const dx = target.x - E.x, dz = target.z - E.z;
+        const dl = Math.hypot(dx, dz);
+        const dist = Math.min(dl, L.range);
+        const ux = dl > 1e-4 ? dx / dl : -Math.sin(E.yaw);
+        const uz = dl > 1e-4 ? dz / dl : -Math.cos(E.yaw);
+        L.dirx = ux; L.dirz = uz; L.dist = dist;
+        face(E.x + ux, E.z + uz);
+      }
+      if (L.launched && L.t < airEnd) {
+        const p = Math.max(0, Math.min(1, (L.t - airStart) / L.air));
+        const stepDist = L.dist * dt / L.air;
+        if (stepDist > 0) {
+          const np = moveCollide(this.collider, E.x, E.z, L.dirx * stepDist, L.dirz * stepDist, E.radius * 0.8);
+          E.x = np.x; E.z = np.z;
+        }
+        E.y = Math.sin(Math.PI * p) * L.height;
+        if (!L.hit && p > 0.25) {
+          const reach = E.radius + target.radius + 0.45;
+          if (dist2(E.x, E.z, target.x, target.z) <= reach * reach) {
+            L.hit = true;
+            this.emit('bite', { eid: E.id, type: E.type, pid: target.id, x: r2(E.x), z: r2(E.z) });
+            this.damagePlayer(target, def.dmg, E, 'xeno');
+            if (this.status !== 'active') return;
+          }
+        }
+      } else if (L.launched) {
+        E.y = 0;
+        if (!L.hit && L.t >= airEnd) {
+          const reach = E.radius + target.radius + 0.55;
+          if (dist2(E.x, E.z, target.x, target.z) <= reach * reach) {
+            L.hit = true;
+            this.emit('bite', { eid: E.id, type: E.type, pid: target.id, x: r2(E.x), z: r2(E.z) });
+            this.damagePlayer(target, def.dmg, E, 'xeno');
+            if (this.status !== 'active') return;
+          }
+        }
+      } else {
+        face(target.x, target.z);
+      }
+      if (L.t >= end) {
+        E.leap = null;
+        E.y = 0;
+        E.nextAttack = now + def.attackCd * 1000;
+        E.pathAt = 0;
+      }
+      return;
+    }
+
+    E.y = 0;
+    const ecx = Math.floor(E.x / C.TILE), ecy = Math.floor(E.z / C.TILE);
+    const tcx = Math.floor(target.x / C.TILE), tcy = Math.floor(target.z / C.TILE);
+    const tcell = tcx + ',' + tcy;
+    if (now >= E.pathAt || E.pathTargetCell !== tcell) {
+      E.pathAt = now + 420 + this.rng.next() * 220;
+      E.pathTargetCell = tcell;
+      E.path = this.findPath(ecx, ecy, tcx, tcy);
+    }
+    let moveX = 0, moveZ = 0;
+    if (dToTarget < 4.0 && hasLOS(this.collider, E.x, E.z, target.x, target.z)) {
+      moveX = target.x - E.x; moveZ = target.z - E.z;
+    } else if (E.path && E.path.length) {
+      while (E.path.length) {
+        const [px, py] = E.path[0];
+        const w = cellToWorld(px, py);
+        if (dist2(E.x, E.z, w.x, w.z) < 0.55) E.path.shift();
+        else { moveX = w.x - E.x; moveZ = w.z - E.z; break; }
+      }
+      if (!E.path.length && dToTarget > 0.01) { moveX = target.x - E.x; moveZ = target.z - E.z; }
+    } else if (E.path !== null) {
+      moveX = target.x - E.x; moveZ = target.z - E.z;
+    }
+    const leapRange = 3.6;
+    if (now >= E.nextAttack && dToTarget <= leapRange && hasLOS(this.collider, E.x, E.z, target.x, target.z)) {
+      E.leap = { t: 0, coil: 0.55, air: 0.62, recover: 0.36, range: 3.6, height: 0.72, launched: false, hit: false };
+      E.y = 0;
+      face(target.x, target.z);
+      return;
+    }
+    const mLen = Math.hypot(moveX, moveZ);
+    const stopDist = E.radius + target.radius + 0.15;
+    if (dToTarget > stopDist && mLen > 0.001) {
+      const stepLen = Math.min(E.speed * dt, mLen);
+      const nx = E.x + (moveX / mLen) * stepLen;
+      const nz = E.z + (moveZ / mLen) * stepLen;
+      const np = moveCollide(this.collider, E.x, E.z, nx - E.x, nz - E.z, E.radius);
+      E.x = np.x; E.z = np.z;
+      E.yaw = Math.atan2(-moveX, -moveZ);
+    } else if (mLen > 0.001 || dToTarget > 0.001) {
+      face(target.x, target.z);
+    }
+  }
+
   simEnemies(now, dt) {
     const alivePlayers = [...this.players.values()].filter((p) => p.alive);
     if (!alivePlayers.length) return;
@@ -1451,6 +1558,11 @@ export class Room {
       if (!target) continue;
       E.targetId = target.id;
       const dToTarget = Math.sqrt(best);
+      if (E.type === 'latchling') {
+        this.simLatchling(E, target, dToTarget, now, dt);
+        if (this.status !== 'active') return;
+        continue;
+      }
       // Repath periodically
       const ecx = Math.floor(E.x / C.TILE), ecy = Math.floor(E.z / C.TILE);
       const tcx = Math.floor(target.x / C.TILE), tcy = Math.floor(target.z / C.TILE);
@@ -1526,7 +1638,8 @@ export class Room {
       pick = v; break;
     }
     if (!pick) { this.spawnTimer = 0.4; return; }
-    const type = 'xenomorph';
+    this.directorSpawns = (this.directorSpawns || 0) + 1;
+    const type = (this.directorSpawns % 3 === 0) ? 'latchling' : 'xenomorph';
     // Ensure spawn cell is free (not a closed door / solid)
     const tx = pick.x, ty = pick.y;
     if (this.collider.solidAt(tx, ty)) return;

@@ -53,10 +53,13 @@ export const KEY_BITS = {
   W: 1, S: 2, A: 4, D: 8, SPRINT: 16, FIRE: 32, USE: 64,
 };
 
-// Single enemy archetype. All aliens use the rigged Xenomorph model.
+// Enemy archetypes. Xenomorphs use the rigged XX-121 model; latchlings are
+// low, slow crawlers that pounce at players.
 export const ENEMY_TYPES = {
   xenomorph: { name: 'Xenomorph', hp: 70, speed: 5.25, radius: 0.44, height: 2.0, dmg: 16, attackCd: 1.1, xp: 2 },
+  latchling: { name: 'Latchling', hp: 30, speed: 1.35, radius: 0.42, height: 0.85, dmg: 12, attackCd: 1.5, xp: 2 },
 };
+export const ENEMY_KEYS = Object.keys(ENEMY_TYPES);
 
 export const MAX_ENEMIES_BASE = 14;
 export const MAX_ENEMIES_PER_PLAYER = 7;
