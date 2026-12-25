@@ -1639,7 +1639,8 @@ export class Room {
     }
     if (!pick) { this.spawnTimer = 0.4; return; }
     this.directorSpawns = (this.directorSpawns || 0) + 1;
-    const type = (this.directorSpawns % 3 === 0) ? 'latchling' : 'xenomorph';
+    // Latchlings show up roughly twice as often as xenomorphs.
+    const type = (this.directorSpawns % 2 === 0) ? 'latchling' : 'xenomorph';
     // Ensure spawn cell is free (not a closed door / solid)
     const tx = pick.x, ty = pick.y;
     if (this.collider.solidAt(tx, ty)) return;

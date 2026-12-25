@@ -497,7 +497,7 @@ function getModelData(){
   return MODEL_DATA;
 }
 
-const MODEL_SCALE = 0.85;
+const MODEL_SCALE = 0.55;
 const LATCH_MATERIAL_KEYS = {
   flesh: 'latchFlesh',
   pale: 'latchPale',

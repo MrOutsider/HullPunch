@@ -57,7 +57,7 @@ export const KEY_BITS = {
 // low, slow crawlers that pounce at players.
 export const ENEMY_TYPES = {
   xenomorph: { name: 'Xenomorph', hp: 70, speed: 5.25, radius: 0.44, height: 2.0, dmg: 16, attackCd: 1.1, xp: 2 },
-  latchling: { name: 'Latchling', hp: 30, speed: 1.35, radius: 0.42, height: 0.85, dmg: 12, attackCd: 1.5, xp: 2 },
+  latchling: { name: 'Latchling', hp: 22, speed: 1.35, radius: 0.30, height: 0.55, dmg: 12, attackCd: 1.5, xp: 1 },
 };
 export const ENEMY_KEYS = Object.keys(ENEMY_TYPES);
 
