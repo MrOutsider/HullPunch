@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#0a0d12">
+<title>HULL PUNCH</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+<div id="boot" class="screen">
+  <div class="boot-inner">
+    <div class="logo">HULL<span>PUNCH</span></div>
+    <div class="boot-msg">LINKING TO DERELICT...</div>
+  </div>
+</div>
+
+<!-- ============ AUTH ============ -->
+<div id="auth" class="screen hidden">
+  <div class="panel auth-panel">
+    <div class="logo">HULL<span>PUNCH</span></div>
+    <div class="sub">BREACH SHUTTLE MARINES // EXTRACTION HORROR</div>
+    <label for="handle-input">MARINE CALLSIGN</label>
+    <input id="handle-input" maxlength="16" autocomplete="username" spellcheck="false" autocapitalize="off" placeholder="3-16 CHARS: A-Z a-z 0-9 _ -">
+    <label for="pass-input">PASSPHRASE</label>
+    <input id="pass-input" type="password" maxlength="64" autocomplete="current-password" placeholder="4-64 CHARS">
+    <label for="cdkey-input">CD KEY <span class="label-note">— NEW CALLSIGNS ONLY</span></label>
+    <input id="cdkey-input" maxlength="40" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="HP-XXXX-XXXX-XXXX-XXXX">
+    <button id="login-btn" class="btn primary">ENLIST / LOG IN</button>
+    <div id="auth-err" class="err"></div>
+    <div class="tiny">New callsigns need an unused CD key from the host. Existing marines can leave it blank. Passphrase is scrypt-hashed and cannot be recovered.</div>
+  </div>
+</div>
+
+<!-- ============ BASE HUB ============ -->
+<div id="hub" class="screen hidden">
+  <header id="hub-header"></header>
+  <nav id="hub-tabs"></nav>
+  <main id="hub-main">
+    <div id="hub-msg" class="hub-msg hidden"></div>
+    <div id="hub-content"></div>
+  </main>
+</div>
+
+<!-- ============ GAME ============ -->
+<div id="game" class="hidden">
+  <canvas id="view"></canvas>
+  <div id="hud" class="hidden">
+    <div id="vignette"></div>
+    <div id="strobe"></div>
+    <div id="crosshair">+</div>
+
+    <div id="hud-top-left">
+      <div id="objective-panel" class="panel">
+        <div class="hud-title">SHIP STATUS</div>
+        <div id="sector-list"></div>
+        <div id="reactor-row">COOLING <span id="term-pips"></span></div>
+        <div id="countdown" class="hidden">DETONATION <span id="countdown-time">90</span></div>
+        <div id="phase-hint"></div>
+      </div>
+      <div id="squad-panel"></div>
+    </div>
+
+    <div id="hud-top-right">
+      <canvas id="minimap" width="200" height="200"></canvas>
+      <div id="weight-box" class="panel">
+        <div>PACK <span id="pack-slots">0/8</span></div>
+        <div>WEIGHT <span id="pack-weight">0.0</span></div>
+      </div>
+    </div>
+
+    <div id="hud-bottom-left">
+      <div id="vitals" class="panel">
+        <div class="vital-label">VITALITY</div>
+        <div class="bar"><div id="hp-fill"></div></div>
+        <div class="vital-row"><span id="hp-text">100</span><span id="armor-text">ARMOR 0</span></div>
+      </div>
+    </div>
+
+    <div id="hud-bottom-center">
+      <div id="prompt" class="hidden"></div>
+      <div id="progress-wrap" class="hidden"><div id="progress-fill"></div></div>
+      <div id="hack-warning" class="hidden"></div>
+    </div>
+
+    <div id="hud-bottom-right">
+      <div id="weapon-box" class="panel">
+        <div id="weapon-name">NO WEAPON</div>
+        <div id="weapon-ammo">0</div>
+        <div id="weapon-slots"></div>
+      </div>
+    </div>
+
+    <div id="feed"></div>
+    <div id="toast" class="hidden"></div>
+  </div>
+
+  <div id="overlay-start" class="screen overlay hidden">
+    <div class="overlay-box">
+      <div class="logo small">HULL<span>PUNCH</span></div>
+      <div id="start-title" class="overlay-title">BREACH SHUTTLE READY</div>
+      <div id="start-desc" class="overlay-desc">Click to lock the mouse and deploy.</div>
+      <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap">
+        <button id="start-btn" class="btn primary">▶ DEPLOY INTO HULL</button>
+        <button id="start-options-btn" class="btn">OPTIONS / CONTROLS</button>
+      </div>
+      <div id="start-controls" class="controls-grid"></div>
+    </div>
+  </div>
+
+  <div id="inventory-modal" class="inv-overlay hidden">
+    <div class="inv-window">
+      <div class="inv-head">
+        <div class="inv-title"><span class="inv-title-dot"></span>FIELD INVENTORY</div>
+        <div class="inv-stats">
+          <span class="inv-stat">PACK <b id="inv-pack-slots">0/20</b></span>
+          <span class="inv-stat">WEIGHT <b id="inv-pack-weight">0.0</b></span>
+        </div>
+        <button id="inv-close" class="btn small">CLOSE [TAB]</button>
+      </div>
+      <div class="inv-split">
+        <section class="inv-pane inv-loot-pane" id="inv-loot-pane">
+          <div class="pane-head">
+            <span class="pane-label">CONTAINER</span>
+            <span id="loot-title" class="pane-title">NO CONTAINER OPEN</span>
+          </div>
+          <div id="loot-items" class="loot-list"></div>
+          <div id="loot-hint" class="tiny">Hold [R] at a locker, armory or fallen marine to search it while the backpack stays open beside it. Drag loot items into your backpack grid to take them.</div>
+        </section>
+        <section class="inv-pane inv-pack-pane" id="inv-pack-pane">
+          <div class="pane-head">
+            <span class="pane-label">MARINE</span>
+            <span class="pane-title">BACKPACK</span>
+          </div>
+          <div id="inv-equipped"></div>
+          <div id="bp-items"></div>
+          <div id="bp-detail" class="grid-detail"></div>
+          <div id="bp-hint" class="tiny">Drag loot from the left into the grid to take it; drag to rearrange or onto W1 / W2 / SUIT / ARMOR to equip; drag equipped gear back into the pack to unequip. Right-click or the interact key rotates. Click an item for USE / EQUIP / DROP.</div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div id="overlay-pause" class="screen overlay hidden">
+    <div class="overlay-box">
+      <div class="overlay-title">PAUSED</div>
+      <div id="pause-desc" class="overlay-desc">The ship keeps moving while you're out. Your marine holds position and can be attacked.</div>
+      <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap">
+        <button id="resume-btn" class="btn primary">RESUME [CLICK]</button>
+        <button id="pause-options-btn" class="btn">OPTIONS / CONTROLS</button>
+      </div>
+      <div id="pause-controls" class="controls-grid"></div>
+    </div>
+  </div>
+
+  <!-- ============ IN-RAID OPTIONS ============ -->
+  <div id="options-modal" class="screen overlay options-overlay hidden">
+    <div class="overlay-box wide options-box">
+      <div class="overlay-title">OPTIONS</div>
+      <div class="overlay-desc">Changes apply immediately and are saved to this browser.</div>
+      <div id="options-content" class="options-content"></div>
+      <div class="options-footer">
+        <button id="options-close" class="btn primary">BACK [ESC]</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="overlay-end" class="screen overlay hidden">
+    <div class="overlay-box wide">
+      <div id="end-title" class="overlay-title">EXTRACTED</div>
+      <div id="end-sub" class="overlay-desc"></div>
+      <div id="end-body"></div>
+      <button id="end-btn" class="btn primary">RETURN TO BASE</button>
+    </div>
+  </div>
+
+  <div id="overlay-error" class="screen overlay hidden">
+    <div class="overlay-box">
+      <div id="err-title" class="overlay-title">CONNECTION LOST</div>
+      <div id="err-desc" class="overlay-desc"></div>
+      <button id="err-btn" class="btn primary">RETURN TO BASE</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="/js/main.js"></script>
+</body>
+</html>

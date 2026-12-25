@@ -1,0 +1,9 @@
+node_modules/
+data/
+data-test/
+*.db
+*.db-shm
+*.db-wal
+*.log
+.env
+.DS_Store

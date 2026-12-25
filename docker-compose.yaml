@@ -1,0 +1,59 @@
+# Hull Punch — single-service stack (Node 22 + SQLite inside the container).
+#
+#   docker compose up -d --build
+#   docker compose exec hullpunch node --disable-warning=ExperimentalWarning server/cli.js generate 5
+#
+# Copy .env.example to .env to override ports / proxy settings.
+name: hullpunch
+
+services:
+  hullpunch:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: hull-punch:latest
+    container_name: hullpunch
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 10s
+    ports:
+      # Host bind address / port ← container port. Set HULLPUNCH_BIND=127.0.0.1
+      # in .env when exposing the game only through a TLS reverse proxy.
+      - "${HULLPUNCH_BIND:-0.0.0.0}:${HULLPUNCH_PORT:-8080}:8080"
+    environment:
+      PORT: "8080"
+      HOST: "0.0.0.0"
+      DATA_DIR: "/data"
+      # Set TRUST_PROXY=1 ONLY behind a trusted reverse proxy (nginx/Caddy/Traefik)
+      # that overwrites X-Forwarded-For / X-Forwarded-Proto.
+      TRUST_PROXY: "${TRUST_PROXY:-0}"
+      # auto = mark the session cookie Secure on HTTPS; 1 = always; 0 = never
+      COOKIE_SECURE: "${COOKIE_SECURE:-auto}"
+      ALLOWED_ORIGINS: "${ALLOWED_ORIGINS:-}"
+      MAX_ROOMS: "${MAX_ROOMS:-80}"
+      MAX_WS_TOTAL: "${MAX_WS_TOTAL:-300}"
+      MAX_WS_PER_IP: "${MAX_WS_PER_IP:-8}"
+    volumes:
+      # SQLite database (accounts, stash, CD keys, raid history) lives here.
+      - hullpunch_data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+
+volumes:
+  hullpunch_data:

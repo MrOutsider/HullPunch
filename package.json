@@ -1,0 +1,21 @@
+{
+  "name": "hull-punch",
+  "version": "1.0.0",
+  "description": "Hull Punch \u2014 browser co-op extraction horror FPS",
+  "main": "server/server.js",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server/server.js",
+    "dev": "node --disable-warning=ExperimentalWarning --watch server/server.js",
+    "test": "node --disable-warning=ExperimentalWarning test/run.js",
+    "keys": "node --disable-warning=ExperimentalWarning server/cli.js",
+    "admin": "node --disable-warning=ExperimentalWarning server/cli.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "ws": "^8.23.4"
+  },
+  "type": "module",
+  "private": true
+}

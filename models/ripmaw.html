@@ -1,0 +1,1697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>RIPMAW S-09 — Rigged Specimen</title>
+<style>
+  :root{
+    --ink:#e9e5dc; --dim:#878b92; --line:rgba(233,229,220,.16);
+    --amber:#ffb35c; --amber-soft:rgba(255,179,92,.14); --cyan:#7ee8ff; --cyan-soft:rgba(126,232,255,.12);
+    --mono:"SFMono-Regular","JetBrains Mono","Cascadia Mono","DejaVu Sans Mono",Consolas,monospace;
+    --display:"Bank Gothic","Eurostile","Arial Narrow","Liberation Sans Narrow","DejaVu Sans Condensed",Impact,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:100%;height:100%;overflow:hidden;background:#050608;color:var(--ink);font-family:var(--mono);-webkit-font-smoothing:antialiased}
+  #app{position:fixed;inset:0;isolation:isolate;background:#050608}
+  #gl{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+  #gl.dragging{cursor:grabbing}
+  .grain{position:absolute;inset:0;pointer-events:none;z-index:2;opacity:.35;mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)' opacity='.55'/></svg>")}
+  .vig{position:absolute;inset:0;pointer-events:none;z-index:2;background:
+    radial-gradient(ellipse at 50% 46%, transparent 42%, rgba(2,3,5,.55) 100%),
+    linear-gradient(180deg, rgba(3,4,7,.36) 0%, transparent 18%, transparent 72%, rgba(3,4,7,.62) 100%)}
+  #hud{position:absolute;inset:0;z-index:4;pointer-events:none;padding:clamp(16px,2.4vw,34px);display:flex;flex-direction:column;justify-content:space-between}
+  .top{display:flex;justify-content:space-between;align-items:flex-start;gap:20px}
+  .kicker{display:flex;align-items:center;gap:9px;font-size:10px;letter-spacing:.24em;color:#b3b6bc;text-transform:uppercase;white-space:nowrap}
+  .kicker .pulse{width:6px;height:6px;border-radius:50%;background:var(--amber);box-shadow:0 0 10px 2px rgba(255,179,92,.65);animation:pulse 2.8s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:.45;transform:scale(.85)}50%{opacity:1;transform:scale(1)}}
+  h1{font-family:var(--display);font-weight:700;font-stretch:condensed;font-size:clamp(30px,4.25vw,62px);line-height:.95;letter-spacing:.075em;margin-top:12px;color:#f1ede4;text-shadow:0 2px 30px rgba(0,0,0,.75)}
+  h1 em{font-style:normal;color:var(--amber);font-weight:400;letter-spacing:.04em;font-size:.58em;vertical-align:middle;margin-left:.35em;text-shadow:0 0 22px rgba(255,140,50,.35)}
+  .sub{margin-top:10px;font-size:9.5px;letter-spacing:.23em;color:#93979f;text-transform:uppercase;display:flex;align-items:center;gap:10px}
+  .sub::before{content:"";display:block;width:34px;height:1px;background:linear-gradient(90deg,var(--amber),transparent)}
+  .tr{display:flex;gap:clamp(16px,2.4vw,34px);padding-top:4px;text-align:right}
+  .stat{display:flex;flex-direction:column;gap:6px;min-width:64px}
+  .stat span{font-size:8.5px;letter-spacing:.22em;color:#777c85;text-transform:uppercase}
+  .stat b{font-size:13px;font-weight:500;letter-spacing:.12em;color:#dedbd2}
+  .stat b.amber{color:var(--amber)}
+  .rig-badge{align-self:flex-end;margin-top:12px;font-size:9px;letter-spacing:.22em;color:var(--cyan);padding:6px 10px;border:1px solid rgba(126,232,255,.35);background:rgba(10,30,38,.42);opacity:0;transform:translateY(-4px);transition:.25s ease}
+  .rig-badge.on{opacity:1;transform:none}
+  .bottom{display:flex;flex-direction:column;align-items:center;gap:14px}
+  .controls{display:flex;flex-wrap:wrap;justify-content:center;align-items:stretch;gap:8px 10px;pointer-events:auto}
+  .group{display:flex;gap:2px;padding:3px;background:rgba(8,10,14,.58);border:1px solid var(--line);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+  button{font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#aeb1b6;background:transparent;border:0;padding:10px 14px;cursor:pointer;position:relative;transition:color .18s,background .18s,box-shadow .18s;white-space:nowrap;display:flex;align-items:center;gap:7px}
+  button i{font-style:normal;font-size:8px;opacity:.55;letter-spacing:.08em}
+  button:hover{color:#f3f0e8;background:rgba(255,255,255,.055)}
+  button:focus-visible{outline:1px solid var(--cyan);outline-offset:-1px}
+  .modes button.on{color:#160d04;background:var(--amber);box-shadow:0 0 22px rgba(255,150,55,.28)}
+  .modes button.on i{opacity:.7}
+  .tools button.on{color:var(--cyan);background:var(--cyan-soft);box-shadow:inset 0 0 0 1px rgba(126,232,255,.35)}
+  .tools button.pause-on{color:#ffd8a6;background:var(--amber-soft);box-shadow:inset 0 0 0 1px rgba(255,179,92,.4)}
+  .hint{font-size:8.5px;letter-spacing:.2em;color:#6c7079;text-transform:uppercase;text-align:center;line-height:1.6}
+  .hint b{color:#a9adb4;font-weight:400}
+  .corner{position:absolute;width:16px;height:16px;border-color:rgba(233,229,220,.25);border-style:solid;pointer-events:none;z-index:3}
+  .corner.tl{left:18px;top:18px;border-width:1px 0 0 1px}.corner.tr{right:18px;top:18px;border-width:1px 1px 0 0}
+  .corner.bl{left:18px;bottom:18px;border-width:0 0 1px 1px}.corner.br{right:18px;bottom:18px;border-width:0 1px 1px 0}
+  #err{position:absolute;inset:0;z-index:20;display:none;align-items:center;justify-content:center;text-align:center;padding:30px;background:#050608;color:#ffcf9e;font-size:12px;line-height:1.8;letter-spacing:.08em}
+  #veil{position:absolute;inset:0;z-index:10;background:#040507;pointer-events:none;animation:veil 1.5s ease .15s forwards}
+  @keyframes veil{to{opacity:0}}
+  @media (max-width:760px){
+    #hud{padding:16px 14px 14px}
+    .tr .stat:nth-child(2){display:none}
+    .sub{max-width:78vw;line-height:1.6}
+    button{padding:9px 10px;font-size:9px;letter-spacing:.12em}
+    .corner{display:none}
+    .hint{font-size:8px}
+    h1{margin-top:8px}
+  }
+  @media (max-height:560px){ .sub{display:none} .hint{display:none} h1{font-size:28px} }
+  @media (max-width:520px){
+    #hud{padding:11px 11px 9px}
+    .kicker{font-size:8px; letter-spacing:.15em; gap:6px}
+    .kicker .pulse{width:5px;height:5px}
+    h1{font-size:21px; margin-top:5px}
+    .tr{gap:10px; padding-top:0}
+    .stat{min-width:0; gap:3px}
+    .stat span{font-size:7px; letter-spacing:.14em}
+    .stat b{font-size:10px; letter-spacing:.06em}
+    .controls{gap:5px 6px}
+    .group{padding:2px; gap:1px}
+    button{padding:8px 8px; font-size:8.5px; letter-spacing:.08em; gap:0}
+    button i{display:none}
+    .hint{display:none}
+  }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <canvas id="gl"></canvas>
+  <div class="grain"></div>
+  <div class="vig"></div>
+  <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+
+  <div id="hud">
+    <div class="top">
+      <div class="tl">
+        <div class="kicker"><span class="pulse"></span>Vantage Biotech · Specimen Division</div>
+        <h1>RIPMAW <em>S-09</em></h1>
+        <div class="sub">Skeletal rig · procedural biomechanical mesh</div>
+      </div>
+      <div class="tr">
+        <div class="stat"><span>Bones</span><b id="statBones">--</b></div>
+        <div class="stat"><span>IK chains</span><b>04</b></div>
+        <div class="stat"><span>Action</span><b class="amber" id="statMode">IDLE</b></div>
+      </div>
+    </div>
+    <div class="tr" style="align-self:flex-end;margin-top:-.55em"><div id="rigBadge" class="rig-badge">Rig x-ray · active</div></div>
+
+    <div class="bottom">
+      <div class="controls">
+        <div class="group modes" id="modeGroup">
+          <button data-mode="idle" class="on"><i>01</i>Idle</button>
+          <button data-mode="stalk"><i>02</i>Stalk</button>
+          <button data-mode="roar"><i>03</i>Roar</button>
+          <button data-mode="lunge"><i>04</i>Lunge</button>
+        </div>
+        <div class="group tools">
+          <button id="btnRig"><i>R</i>Rig x-ray</button>
+          <button id="btnPause"><i>Space</i>Pause</button>
+          <button id="btnOrbit" class="on"><i>A</i>Auto orbit</button>
+        </div>
+      </div>
+      <div class="hint"><b>Drag</b> orbit &nbsp;·&nbsp; <b>Scroll</b> zoom &nbsp;·&nbsp; <b>1–4</b> action &nbsp;·&nbsp; <b>R</b> rig &nbsp;·&nbsp; <b>Space</b> pause</div>
+    </div>
+  </div>
+
+  <div id="veil"></div>
+  <div id="err"></div>
+</div>
+<script>
+(function(root,host){
+'use strict';
+
+/* ============================================================
+   MATH
+   ============================================================ */
+const TAU = Math.PI * 2;
+const clamp = (x,a,b)=> x<a?a:(x>b?b:x);
+const mix = (a,b,t)=> a+(b-a)*t;
+const sstep = (a,b,x)=>{ const t=clamp((x-a)/(b-a),0,1); return t*t*(3-2*t); };
+
+const V = {
+  add:(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],
+  sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],
+  mul:(a,s)=>[a[0]*s,a[1]*s,a[2]*s],
+  dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],
+  cross:(a,b)=>[a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]],
+  len:(a)=>Math.hypot(a[0],a[1],a[2]),
+  norm:(a)=>{ const l=Math.hypot(a[0],a[1],a[2]); return l>1e-9?[a[0]/l,a[1]/l,a[2]/l]:[0,1,0]; },
+  lerp:(a,b,t)=>[mix(a[0],b[0],t),mix(a[1],b[1],t),mix(a[2],b[2],t)],
+  madd:(a,b,s)=>[a[0]+b[0]*s,a[1]+b[1]*s,a[2]+b[2]*s]
+};
+
+const Q = {
+  id:[0,0,0,1],
+  mul:(a,b)=>{
+    const ax=a[0],ay=a[1],az=a[2],aw=a[3], bx=b[0],by=b[1],bz=b[2],bw=b[3];
+    return [ aw*bx+ax*bw+ay*bz-az*by, aw*by-ax*bz+ay*bw+az*bx, aw*bz+ax*by-ay*bx+az*bw, aw*bw-ax*bx-ay*by-az*bz ];
+  },
+  inv:(q)=>[-q[0],-q[1],-q[2],q[3]],
+  qx:(a)=>{ const s=Math.sin(a/2),c=Math.cos(a/2); return [s,0,0,c]; },
+  qy:(a)=>{ const s=Math.sin(a/2),c=Math.cos(a/2); return [0,s,0,c]; },
+  qz:(a)=>{ const s=Math.sin(a/2),c=Math.cos(a/2); return [0,0,s,c]; },
+  rot:(q,v)=>{
+    const x=q[0],y=q[1],z=q[2],w=q[3];
+    const cx=y*v[2]-z*v[1], cy=z*v[0]-x*v[2], cz=x*v[1]-y*v[0];
+    const ccx=y*cz-z*cy, ccy=z*cx-x*cz, ccz=x*cy-y*cx;
+    return [v[0]+2*(w*cx+ccx), v[1]+2*(w*cy+ccy), v[2]+2*(w*cz+ccz)];
+  },
+  basis:(ydir,zhint)=>{
+    const y=V.norm(ydir);
+    let x=V.cross(y,zhint);
+    if(V.len(x)<0.08){ x=V.cross(y,[0,0,1]); if(V.len(x)<0.08) x=V.cross(y,[1,0,0]); }
+    x=V.norm(x); const z=V.cross(x,y);
+    const r00=x[0],r10=x[1],r20=x[2], r01=y[0],r11=y[1],r21=y[2], r02=z[0],r12=z[1],r22=z[2];
+    const tr=r00+r11+r22; let S;
+    if(tr>0){ S=Math.sqrt(tr+1)*2; return [(r21-r12)/S,(r02-r20)/S,(r10-r01)/S,0.25*S]; }
+    if(r00>r11 && r00>r22){ S=Math.sqrt(1+r00-r11-r22)*2; return [0.25*S,(r01+r10)/S,(r02+r20)/S,(r21-r12)/S]; }
+    if(r11>r22){ S=Math.sqrt(1+r11-r00-r22)*2; return [(r01+r10)/S,0.25*S,(r12+r21)/S,(r02-r20)/S]; }
+    S=Math.sqrt(1+r22-r00-r11)*2; return [(r02+r20)/S,(r12+r21)/S,0.25*S,(r10-r01)/S];
+  },
+  nlerp:(a,b,t)=>{
+    const k=(a[0]*b[0]+a[1]*b[1]+a[2]*b[2]+a[3]*b[3])<0?-1:1;
+    const x=a[0]+(b[0]*k-a[0])*t, y=a[1]+(b[1]*k-a[1])*t, z=a[2]+(b[2]*k-a[2])*t, w=a[3]+(b[3]*k-a[3])*t;
+    const l=Math.hypot(x,y,z,w)||1; return [x/l,y/l,z/l,w/l];
+  },
+  toM4:(q,pos)=>{
+    const x=q[0],y=q[1],z=q[2],w=q[3];
+    const x2=x+x,y2=y+y,z2=z+z, xx=x*x2,yy=y*y2,zz=z*z2, xy=x*y2,xz=x*z2,yz=y*z2, wx=w*x2,wy=w*y2,wz=w*z2;
+    const m00=1-(yy+zz), m01=xy-wz, m02=xz+wy;
+    const m10=xy+wz, m11=1-(xx+zz), m12=yz-wx;
+    const m20=xz-wy, m21=yz+wx, m22=1-(xx+yy);
+    return [m00,m10,m20,0, m01,m11,m21,0, m02,m12,m22,0, pos[0],pos[1],pos[2],1];
+  }
+};
+
+const M4 = {
+  identity:()=>[1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1],
+  mul:(a,b)=>{
+    const o=new Array(16);
+    for(let c=0;c<4;c++) for(let r=0;r<4;r++){
+      o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];
+    }
+    return o;
+  },
+  point:(m,p)=>[
+    m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12],
+    m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13],
+    m[2]*p[0]+m[6]*p[1]+m[10]*p[2]+m[14]
+  ],
+  perspective:(fovy,aspect,near,far)=>{
+    const f=1/Math.tan(fovy/2), nf=1/(near-far);
+    return [f/aspect,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,2*far*near*nf,0];
+  },
+  lookAt:(eye,target,up)=>{
+    const z=V.norm(V.sub(eye,target));
+    const x=V.norm(V.cross(up,z));
+    const y=V.cross(z,x);
+    return [x[0],y[0],z[0],0, x[1],y[1],z[1],0, x[2],y[2],z[2],0,
+      -V.dot(x,eye),-V.dot(y,eye),-V.dot(z,eye),1];
+  },
+  scaled:(m,s)=>[m[0]*s,m[1]*s,m[2]*s,0, m[4]*s,m[5]*s,m[6]*s,0, m[8]*s,m[9]*s,m[10]*s,0, m[12],m[13],m[14],1]
+};
+
+/* ============================================================
+   WEBGL
+   ============================================================ */
+const canvas = root.querySelector('#gl');
+let gl = null;
+try{ gl = canvas.getContext('webgl',{alpha:false,antialias:true,premultipliedAlpha:false,powerPreference:'high-performance'}) || canvas.getContext('experimental-webgl'); }catch(e){}
+const errBox = root.querySelector('#err');
+function fail(msg){ errBox.style.display='flex'; errBox.textContent=msg; }
+
+if(!gl){
+  fail('WEBGL LINK FAILED — this specimen needs a WebGL-capable browser.');
+} else {
+  main();
+}
+
+function main(){
+  const DPR_CAP = 1.75;
+  let dpr = Math.min(window.devicePixelRatio||1, DPR_CAP);
+  let cw=1, ch=1;
+
+  function compile(type, src){
+    const s=gl.createShader(type); gl.shaderSource(s,src); gl.compileShader(s);
+    if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw new Error('shader compile: '+gl.getShaderInfoLog(s));
+    return s;
+  }
+  function program(vsSrc, fsSrc, attribs, uniforms){
+    const p=gl.createProgram();
+    gl.attachShader(p, compile(gl.VERTEX_SHADER,vsSrc));
+    gl.attachShader(p, compile(gl.FRAGMENT_SHADER,fsSrc));
+    attribs.forEach((n,i)=>gl.bindAttribLocation(p,i,n));
+    gl.linkProgram(p);
+    if(!gl.getProgramParameter(p,gl.LINK_STATUS)) throw new Error('link: '+gl.getProgramInfoLog(p));
+    const u={}; uniforms.forEach(n=>u[n]=gl.getUniformLocation(p,n));
+    return {p,u};
+  }
+
+  /* ---------- shaders ---------- */
+  const BG_VS = `
+    attribute vec3 aPos; varying vec2 vUv;
+    void main(){ vUv=aPos.xy*0.5+0.5; gl_Position=vec4(aPos.xy,1.0,1.0); }
+  `;
+  const BG_FS = `
+    precision highp float;
+    varying vec2 vUv; uniform float uTime; uniform vec2 uRes;
+    float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+    float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f);
+      return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),f.x),mix(hash(i+vec2(0.0,1.0)),hash(i+vec2(1.0,1.0)),f.x),f.y); }
+    float fbm(vec2 p){ float v=0.0,a=0.5; for(int i=0;i<4;i++){ v+=a*noise(p); p=p*2.03+vec2(17.0,5.0); a*=0.5; } return v; }
+    void main(){
+      vec2 uv=vUv; float asp=uRes.x/max(uRes.y,1.0); vec2 c=(uv-0.5)*vec2(asp,1.0);
+      vec3 col=mix(vec3(0.030,0.034,0.046), vec3(0.007,0.009,0.014), smoothstep(-0.05,0.9,uv.y));
+      float g1=exp(-dot(c-vec2(0.20,0.075),c-vec2(0.20,0.075))*3.0);
+      float g2=exp(-dot(c-vec2(-0.27,0.055),c-vec2(-0.27,0.055))*3.6);
+      col+=vec3(0.215,0.135,0.072)*g1*0.55;
+      col+=vec3(0.040,0.105,0.165)*g2*0.62;
+      // distant halo ring
+      vec2 hc=vec2(0.0,0.02); float r=length(c-hc); float ang=atan(c.y-hc.y,c.x);
+      float arcs=0.55+0.45*sin(ang*3.0+0.7);
+      col+=vec3(0.30,0.25,0.205)*smoothstep(0.012,0.0,abs(r-0.37))*arcs*0.085;
+      col+=vec3(0.16,0.28,0.38)*smoothstep(0.006,0.0,abs(r-0.385))*max(0.0,sin(ang*2.0-1.1))*0.10;
+      // smoke
+      vec2 q=uv*vec2(asp,1.0)*2.3+vec2(uTime*0.011,-uTime*0.006);
+      float smoke=fbm(q+vec2(fbm(q*1.25)*0.8,0.0));
+      col+=vec3(0.032,0.036,0.046)*smoothstep(0.32,0.9,smoke)*smoothstep(0.95,0.22,uv.y)*0.55;
+      col+=vec3(0.050,0.056,0.066)*exp(-pow((uv.y-0.385)*6.5,2.0))*0.40;
+      float vig=smoothstep(0.34,0.95,length((uv-0.5)*vec2(1.04,0.95))*1.14);
+      col*=1.0-0.62*vig;
+      col+=(hash(uv*uRes+vec2(uTime*13.7,uTime*7.3))-0.5)*0.016;
+      gl_FragColor=vec4(col,1.0);
+    }
+  `;
+
+  const FLOOR_VS = `
+    attribute vec3 aPos; uniform mat4 uViewProj; varying vec3 vWPos;
+    void main(){ vWPos=aPos; gl_Position=uViewProj*vec4(aPos,1.0); }
+  `;
+  const FLOOR_FS = `
+    precision highp float;
+    varying vec3 vWPos; uniform vec3 uCam; uniform vec4 uShadow[5];
+    float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+    float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f);
+      return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),f.x),mix(hash(i+vec2(0.0,1.0)),hash(i+vec2(1.0,1.0)),f.x),f.y); }
+    float fbm(vec2 p){ float v=0.0,a=0.5; for(int i=0;i<4;i++){ v+=a*noise(p); p=p*2.03+vec2(13.0,7.0); a*=0.5; } return v; }
+    void main(){
+      vec2 p=vWPos.xz; float d=length(p);
+      float n=fbm(p*0.82+vec2(3.1,7.7)); float fine=noise(p*11.0);
+      vec3 col=vec3(0.030,0.034,0.044)*(0.45+0.85*n+0.12*fine);
+      float pool=exp(-d*d*0.072);
+      col+=vec3(0.075,0.085,0.110)*pool*1.10;
+      vec2 pw=p-vec2(-1.9,-1.9); col+=vec3(0.220,0.105,0.042)*exp(-dot(pw,pw)*0.45)*0.42;
+      vec2 pc=p-vec2(2.2,0.2); col+=vec3(0.035,0.090,0.150)*exp(-dot(pc,pc)*0.42)*0.50;
+      float ring1=smoothstep(0.032,0.0,abs(d-2.55));
+      float ring2=smoothstep(0.014,0.0,abs(d-2.73));
+      float ring3=smoothstep(0.010,0.0,abs(d-1.55));
+      col+=vec3(0.22,0.58,0.76)*ring1*0.105;
+      col+=vec3(1.00,0.50,0.19)*ring2*0.085;
+      col+=vec3(0.24,0.52,0.68)*ring3*0.050;
+      // radial tick marks on the outer rings
+      float ang=atan(p.y,p.x);
+      float ticks=smoothstep(0.42,0.5,abs(fract(ang/6.28318*48.0)-0.5));
+      float tickBand=smoothstep(0.014,0.0,abs(d-2.64));
+      col+=vec3(0.55,0.62,0.70)*ticks*tickBand*0.10;
+      // contact shadows
+      float sh=1.0;
+      for(int i=0;i<5;i++){
+        vec2 sc=uShadow[i].xy; float sr=uShadow[i].z; float sw=uShadow[i].w;
+        vec2 dd=(p-sc)*vec2(1.0,1.16); float sd=length(dd);
+        sh*=1.0-sw*smoothstep(sr,sr*0.12,sd);
+      }
+      col*=mix(0.24,1.0,sh);
+      // faint wet streak
+      float streak=exp(-pow((p.x+0.35)*1.2,2.0))*exp(-pow((p.y+0.35)*0.45,2.0));
+      col+=vec3(0.10,0.095,0.085)*streak*0.16*pool;
+      // alpha falloff into the void (blended over background)
+      float edge=smoothstep(7.2,16.0,d);
+      float alpha=clamp(1.0-edge,0.0,1.0);
+      col=mix(col,vec3(0.020,0.023,0.031),edge*0.55);
+      gl_FragColor=vec4(col,alpha);
+    }
+  `;
+
+  const CREATURE_VS = `
+    attribute vec3 aPos; attribute vec3 aNrm; attribute float aShade; attribute vec2 aBM;
+    uniform mat4 uViewProj; uniform vec4 uBQ[53]; uniform vec3 uBT[53];
+    varying vec3 vWPos; varying vec3 vWNrm; varying vec2 vSM;
+    vec3 qr(vec4 q, vec3 v){ return v+2.0*cross(q.xyz,cross(q.xyz,v)+q.w*v); }
+    void main(){
+      int bi=int(aBM.x+0.5); vec4 q=uBQ[bi];
+      vec3 wp=qr(q,aPos)+uBT[bi];
+      vWPos=wp; vWNrm=qr(q,aNrm); vSM=vec2(aShade,aBM.y);
+      gl_Position=uViewProj*vec4(wp,1.0);
+    }
+  `;
+  const CREATURE_FS = `
+    precision highp float;
+    varying vec3 vWPos; varying vec3 vWNrm; varying vec2 vSM;
+    uniform vec3 uCam;
+    // material table: chitin, dark, glass, steel, bone
+    void matOf(float m, out vec3 alb, out vec3 rim, out float gl, out float rf, out float sp){
+      if(m<0.5){ alb=vec3(0.023,0.022,0.027); rim=vec3(0.42,0.58,0.88); gl=0.90; rf=1.25; sp=1.25; }
+      else if(m<1.5){ alb=vec3(0.010,0.011,0.014); rim=vec3(0.26,0.38,0.62); gl=0.86; rf=1.10; sp=1.0; }
+      else if(m<2.5){ alb=vec3(0.034,0.040,0.034); rim=vec3(0.95,0.70,0.38); gl=0.96; rf=1.55; sp=1.35; }
+      else if(m<3.5){ alb=vec3(0.050,0.054,0.064); rim=vec3(0.55,0.68,0.92); gl=0.92; rf=1.22; sp=1.3; }
+      else { alb=vec3(0.250,0.215,0.160); rim=vec3(0.62,0.52,0.38); gl=0.68; rf=0.85; sp=0.9; }
+    }
+    vec3 envMap(vec3 d){
+      d=normalize(d);
+      float up=d.y;
+      vec3 col=mix(vec3(0.010,0.013,0.020), vec3(0.034,0.044,0.062), smoothstep(-0.35,0.85,up));
+      col+=vec3(0.18,0.14,0.11)*exp(-pow((up-0.02)*5.0,2.0))*0.40;
+      // warm key softbox + hot core
+      col+=vec3(2.50,1.85,1.32)*smoothstep(0.952,0.992,dot(d,normalize(vec3(-0.55,0.62,0.56))))*2.20;
+      col+=vec3(3.20,2.70,2.20)*smoothstep(0.990,0.9995,dot(d,normalize(vec3(-0.55,0.62,0.56))))*1.20;
+      // warm-silver right-front softbox
+      col+=vec3(1.65,1.20,0.82)*smoothstep(0.918,0.990,dot(d,normalize(vec3(0.72,0.34,0.38))))*1.42;
+      // cool back-right rim strip
+      col+=vec3(0.22,0.74,1.50)*smoothstep(0.948,0.995,dot(d,normalize(vec3(0.45,0.22,-0.86))))*1.65;
+      // cool back-left rim strip
+      col+=vec3(0.16,0.52,1.15)*smoothstep(0.955,0.996,dot(d,normalize(vec3(-0.55,0.30,-0.78))))*1.15;
+      // warm amber back-left low strip
+      col+=vec3(2.20,0.82,0.24)*smoothstep(0.950,0.995,dot(d,normalize(vec3(-0.82,0.08,-0.56))))*1.25;
+      // narrow overhead strip
+      col+=vec3(0.85,0.95,1.12)*smoothstep(0.952,0.997,dot(d,normalize(vec3(0.05,0.98,0.15))))*0.80;
+      // tall vertical strip lights give long liquid streaks on curved chitin
+      float az=atan(d.x,d.z); float el=d.y;
+      float vw=smoothstep(0.27,0.035,abs(az-0.34))*smoothstep(-0.02,0.14,el)*smoothstep(0.86,0.52,el);
+      col+=vec3(2.60,1.72,1.00)*vw*1.38;
+      float vc=smoothstep(0.15,0.03,abs(az-1.18))*smoothstep(0.0,0.14,el)*smoothstep(0.72,0.42,el);
+      col+=vec3(0.34,0.78,1.50)*vc*1.15;
+      float va=smoothstep(0.13,0.028,abs(az+2.35))*smoothstep(-0.05,0.08,el)*smoothstep(0.40,0.18,el);
+      col+=vec3(2.20,0.85,0.28)*va*1.15;
+      // floor bounce
+      col+=vec3(0.035,0.028,0.022)*(-min(up,0.0))*1.0;
+      return col;
+    }
+    void main(){
+      vec3 uAlbedo, uRimColor; float uGloss, uRefl, uSpec, vShade=vSM.x;
+      matOf(vSM.y, uAlbedo, uRimColor, uGloss, uRefl, uSpec);
+      vec3 N=normalize(vWNrm); vec3 V=normalize(uCam-vWPos);
+      float ndv=clamp(dot(N,V),0.0,1.0);
+      // fine organic ripple in reflection
+      vec3 pp=vWPos*21.0;
+      float w1=sin(pp.x*1.3+sin(pp.y*0.9))*sin(pp.z*1.1+pp.y*0.6);
+      float w2=sin(pp.y*1.7+pp.z*0.8)*sin(pp.x*0.9-pp.z*0.7);
+      vec3 R=reflect(-V,N);
+      R=normalize(R+0.026*w1*vec3(1.0,0.4,-0.6)+0.020*w2*vec3(-0.5,0.7,0.4));
+      vec3 env=envMap(R);
+      vec3 F0=vec3(0.066);
+      vec3 F=F0+(vec3(1.0)-F0)*pow(1.0-ndv,5.0);
+      env*=F*uRefl;
+      vec3 L1=normalize(vec3(-0.52,0.68,0.58)); vec3 L2=normalize(vec3(0.70,0.32,-0.55));
+      float d1=max(dot(N,L1),0.0); float d2=max(dot(N,L2),0.0);
+      vec3 amb=vec3(0.022,0.026,0.036);
+      vec3 diff=uAlbedo*(0.42+0.58*vShade)*(amb+vec3(1.30,0.98,0.70)*d1+vec3(0.20,0.44,0.80)*d2*0.85);
+      vec3 H1=normalize(L1+V); float nh1=max(dot(N,H1),0.0); float sp1=pow(nh1,mix(14.0,340.0,uGloss));
+      vec3 H2=normalize(L2+V); float nh2=max(dot(N,H2),0.0); float sp2=pow(nh2,mix(14.0,220.0,uGloss));
+      vec3 spec=(vec3(2.30,1.80,1.35)*sp1+vec3(0.26,0.62,1.15)*sp2*0.8)*uSpec*(0.22+0.78*vShade);
+      vec3 rimv=(uRimColor*pow(1.0-ndv,3.2)*0.42+vec3(1.0,0.52,0.22)*pow(1.0-ndv,4.8)*0.16)*(0.30+0.70*vShade);
+      vec3 col=diff+env*(0.26+0.74*vShade)+spec+rimv;
+      float dcam=length(uCam-vWPos);
+      float fog=1.0-exp(-max(0.0,dcam-4.2)*0.036);
+      col=mix(col,vec3(0.008,0.010,0.014),fog*0.6);
+      col=col/(1.0+col*0.92);
+      col=pow(max(col,vec3(0.0)),vec3(1.0/2.2));
+      gl_FragColor=vec4(col,1.0);
+    }
+  `;
+
+  const PART_VS = `
+    attribute vec3 aPos; attribute float aSeed;
+    uniform mat4 uViewProj; uniform float uTime, uDpr;
+    varying float vSeed; varying float vFade;
+    void main(){
+      vec3 p=aPos;
+      p.x+=sin(uTime*0.14+aSeed*31.0)*0.9+sin(uTime*0.05+aSeed*7.0)*0.4;
+      p.z+=cos(uTime*0.11+aSeed*17.0)*0.8;
+      p.y+=sin(uTime*0.25+aSeed*23.0)*0.35;
+      vec4 vp=uViewProj*vec4(p,1.0); gl_Position=vp;
+      gl_PointSize=clamp(30.0*(0.4+0.9*fract(aSeed*5.1))/(-vp.z),1.0,4.0)*uDpr;
+      vSeed=aSeed;
+      vFade=(0.35+0.65*(0.5+0.5*sin(uTime*(0.7+fract(aSeed*9.0)*1.5)+aSeed*60.0)))*smoothstep(14.0,4.5,-vp.z);
+    }
+  `;
+  const PART_FS = `
+    precision mediump float; varying float vSeed; varying float vFade;
+    void main(){
+      vec2 c=gl_PointCoord-0.5; float r=length(c); if(r>0.5) discard;
+      float a=smoothstep(0.5,0.0,r);
+      vec3 col=mix(vec3(0.78,0.45,0.22),vec3(0.34,0.66,0.92),step(0.56,fract(vSeed*7.31)));
+      gl_FragColor=vec4(col,a*a*vFade*0.58);
+    }
+  `;
+
+  const RIG_VS = `
+    attribute vec3 aPos; uniform mat4 uModel, uViewProj;
+    void main(){ gl_Position=uViewProj*uModel*vec4(aPos,1.0); }
+  `;
+  const RIG_FS = `
+    precision mediump float; uniform vec4 uColor;
+    void main(){ gl_FragColor=uColor; }
+  `;
+  const RIGPT_VS = `
+    attribute vec3 aPos; uniform mat4 uViewProj; uniform float uPx;
+    void main(){ gl_Position=uViewProj*vec4(aPos,1.0); gl_PointSize=uPx; }
+  `;
+  const RIGPT_FS = `
+    precision mediump float; uniform vec4 uColor;
+    void main(){ vec2 c=gl_PointCoord-0.5; float r=length(c); if(r>0.5) discard;
+      float a=smoothstep(0.5,0.10,r); gl_FragColor=vec4(uColor.rgb,uColor.a*a); }
+  `;
+
+  const pBG = program(BG_VS, BG_FS, ['aPos'], ['uTime','uRes']);
+  const pFloor = program(FLOOR_VS, FLOOR_FS, ['aPos'], ['uViewProj','uCam','uShadow']);
+  const pCre = program(CREATURE_VS, CREATURE_FS, ['aPos','aNrm','aShade','aBM'], ['uViewProj','uCam','uBQ','uBT']);
+  const pPart = program(PART_VS, PART_FS, ['aPos','aSeed'], ['uViewProj','uTime','uDpr']);
+  const pRig = program(RIG_VS, RIG_FS, ['aPos'], ['uModel','uViewProj','uColor']);
+  const pRigPt = program(RIGPT_VS, RIGPT_FS, ['aPos'], ['uViewProj','uPx','uColor']);
+
+  /* ============================================================
+     GEOMETRY BUILDERS
+     ============================================================ */
+  function finishGeometry(pos, shade, idx){
+    const n=pos.length/3; const nrm=new Float32Array(pos.length);
+    for(let t=0;t<idx.length;t+=3){
+      const i0=idx[t], i1=idx[t+1], i2=idx[t+2];
+      const ax=pos[i1*3]-pos[i0*3], ay=pos[i1*3+1]-pos[i0*3+1], az=pos[i1*3+2]-pos[i0*3+2];
+      const bx=pos[i2*3]-pos[i0*3], by=pos[i2*3+1]-pos[i0*3+1], bz=pos[i2*3+2]-pos[i0*3+2];
+      const nx=ay*bz-az*by, ny=az*bx-ax*bz, nz=ax*by-ay*bx;
+      nrm[i0*3]+=nx; nrm[i0*3+1]+=ny; nrm[i0*3+2]+=nz;
+      nrm[i1*3]+=nx; nrm[i1*3+1]+=ny; nrm[i1*3+2]+=nz;
+      nrm[i2*3]+=nx; nrm[i2*3+1]+=ny; nrm[i2*3+2]+=nz;
+    }
+    for(let i=0;i<n;i++){
+      const x=nrm[i*3], y=nrm[i*3+1], z=nrm[i*3+2]; const l=Math.hypot(x,y,z);
+      if(l<1e-10){ nrm[i*3]=0; nrm[i*3+1]=1; nrm[i*3+2]=0; }
+      else { nrm[i*3]=x/l; nrm[i*3+1]=y/l; nrm[i*3+2]=z/l; }
+    }
+    return { pos:new Float32Array(pos), nrm, shade:new Float32Array(shade), idx:new Uint16Array(idx), count:idx.length };
+  }
+
+  function buildSurface(R,K,fn,opts){
+    opts=opts||{};
+    const capStart=opts.capStart!==false, capEnd=opts.capEnd!==false;
+    const pos=[], sh=[], idx=[];
+    for(let j=0;j<R;j++) for(let k=0;k<K;k++){
+      const d=fn(j,k); pos.push(d[0],d[1],d[2]); sh.push(d[3]===undefined?1:d[3]);
+    }
+    for(let j=0;j<R-1;j++) for(let k=0;k<K;k++){
+      const k2=(k+1)%K;
+      const a=j*K+k, b=(j+1)*K+k, c=j*K+k2, d=(j+1)*K+k2;
+      idx.push(a,b,c, b,d,c);
+    }
+    if(capStart){
+      let sx=0,sy=0,sz=0,ss=0; for(let k=0;k<K;k++){ sx+=pos[k*3]; sy+=pos[k*3+1]; sz+=pos[k*3+2]; ss+=sh[k]; }
+      const ci=pos.length/3; pos.push(sx/K,sy/K,sz/K); sh.push(ss/K);
+      for(let k=0;k<K;k++){ const k2=(k+1)%K; idx.push(ci,k,k2); }
+    }
+    if(capEnd){
+      const base=(R-1)*K; let sx=0,sy=0,sz=0,ss=0;
+      for(let k=0;k<K;k++){ sx+=pos[(base+k)*3]; sy+=pos[(base+k)*3+1]; sz+=pos[(base+k)*3+2]; ss+=sh[base+k]; }
+      const ci=pos.length/3; pos.push(sx/K,sy/K,sz/K); sh.push(ss/K);
+      for(let k=0;k<K;k++){ const k2=(k+1)%K; idx.push(ci,base+k2,base+k); }
+    }
+    return finishGeometry(pos,sh,idx);
+  }
+
+  function loftY(o){
+    const R=o.R||12, K=o.K||12, y0=o.y0??0, y1=o.y1??(y0+(o.len??0.2));
+    const rFn=o.r||null;
+    const getRx=typeof o.rx==='function'?o.rx:(typeof o.rx==='number'?()=>o.rx:(rFn||(()=>0.1)));
+    const getRz=typeof o.rz==='function'?o.rz:(typeof o.rz==='number'?()=>o.rz:(rFn?(o.rzMul?((t,th)=>rFn(t,th)*o.rzMul):rFn):(()=>0.1)));
+    const getCx=typeof o.cx==='function'?o.cx:(o.cx?()=>o.cx:()=>0);
+    const getCz=typeof o.cz==='function'?o.cz:(o.cz?()=>o.cz:()=>0);
+    const getSh=typeof o.shade==='function'?o.shade:(o.shade!==undefined?()=>o.shade:()=>1);
+    return buildSurface(R,K,(j,k)=>{
+      const t=j/(R-1), th=k/K*TAU, cs=Math.cos(th), sn=Math.sin(th);
+      const rx=getRx(t,th), rz=getRz(t,th), cx=getCx(t,th), cz=getCz(t,th);
+      return [cx+cs*rx, y0+(y1-y0)*t, cz+sn*rz, getSh(t,th)];
+    }, {capStart:o.capStart!==false, capEnd:o.capEnd!==false});
+  }
+
+  function ellipsoid(cx,cy,cz,rx,ry,rz,o){
+    o=o||{};
+    const R=o.R||10, K=o.K||16, rib=o.rib||0, ribFreq=o.ribFreq||3, phase=o.phase||0, strand=o.strand||0, strandFreq=o.strandFreq||3, twist=o.twist||0;
+    return buildSurface(R,K,(j,k)=>{
+      const t=j/(R-1), th=k/K*TAU, phi=-Math.PI/2+t*Math.PI;
+      const cp=Math.cos(phi), sp=Math.sin(phi);
+      const rv=rib?Math.cos(t*TAU*ribFreq+phase):0;
+      const sv=strand?Math.cos(strandFreq*th+twist*t*TAU):0;
+      const m=1+rib*rv+strand*sv;
+      const x=cx+cp*Math.cos(th)*rx*m, y=cy+sp*ry*(1+rib*rv*0.7), z=cz+cp*Math.sin(th)*rz*m;
+      const sh=rib?0.60+0.40*clamp(0.55+0.55*rv+0.28*sv,0,1):1;
+      return [x,y,z,sh];
+    },{capStart:false,capEnd:false});
+  }
+
+  function catmull(p0,p1,p2,p3,t){
+    const t2=t*t,t3=t2*t;
+    return 0.5*((2*p1)+(-p0+p2)*t+(2*p0-5*p1+4*p2-p3)*t2+(-p0+3*p1-3*p2+p3)*t3);
+  }
+  function sampleSpline(pts,R){
+    const n=pts.length, out=[];
+    for(let j=0;j<R;j++){
+      const u=(j/(R-1))*(n-1); let i=Math.min(Math.floor(u),n-2); const t=u-i;
+      const p0=pts[Math.max(i-1,0)], p1=pts[i], p2=pts[i+1], p3=pts[Math.min(i+2,n-1)];
+      out.push([catmull(p0[0],p1[0],p2[0],p3[0],t),catmull(p0[1],p1[1],p2[1],p3[1],t),catmull(p0[2],p1[2],p2[2],p3[2],t)]);
+    }
+    return out;
+  }
+  // sweep along a spline. points are control pts; radii = number, array, or fn(t)
+  function sweep(ctrl, radii, o){
+    o=o||{};
+    const R=o.R||Math.max(ctrl.length*2,8), K=o.K||10, ref=o.ref||[0,0,1];
+    const pts=sampleSpline(ctrl,R);
+    const frames=[];
+    for(let j=0;j<R;j++){
+      const p0=pts[Math.max(j-1,0)], p1=pts[Math.min(j+1,R-1)];
+      let T=V.norm(V.sub(p1,p0));
+      let U=V.cross(T,ref);
+      if(V.len(U)<0.06){ U=V.cross(T,[1,0,0]); if(V.len(U)<0.06) U=V.cross(T,[0,1,0]); }
+      U=V.norm(U); const Vv=V.cross(U,T);
+      frames.push({c:pts[j],U,V:Vv});
+    }
+    const getR=(t)=>{
+      if(typeof radii==='function') return radii(t);
+      if(Array.isArray(radii)){ const u=t*(radii.length-1), i=Math.min(Math.floor(u),radii.length-2); return mix(radii[i],radii[i+1],u-i); }
+      return radii;
+    };
+    const p=o.power||1, rxMul=o.rxMul??1, rzMul=o.rzMul??1;
+    return buildSurface(R,K,(j,k)=>{
+      const t=j/(R-1), th=k/K*TAU, fr=frames[j];
+      const cs=Math.cos(th), sn=Math.sin(th);
+      const cc=Math.sign(cs)*Math.pow(Math.abs(cs),p), ss=Math.sign(sn)*Math.pow(Math.abs(sn),p);
+      const r=getR(t), rx=r*rxMul, rz=r*rzMul;
+      const x=fr.c[0]+fr.U[0]*cc*rx+fr.V[0]*ss*rz;
+      const y=fr.c[1]+fr.U[1]*cc*rx+fr.V[1]*ss*rz;
+      const z=fr.c[2]+fr.U[2]*cc*rx+fr.V[2]*ss*rz;
+      const sh=o.shade? (typeof o.shade==='function'?o.shade(t,th):o.shade):1;
+      return [x,y,z,sh];
+    },{capStart:o.capStart!==false,capEnd:o.capEnd!==false});
+  }
+
+  function sampleTable(xs,ys,x){
+    if(x<=xs[0]) return ys[0]; if(x>=xs[xs.length-1]) return ys[ys.length-1];
+    for(let i=0;i<xs.length-1;i++) if(x<=xs[i+1]){ const t=(x-xs[i])/(xs[i+1]-xs[i]); const s=t*t*(3-2*t); return mix(ys[i],ys[i+1],s); }
+    return ys[ys.length-1];
+  }
+
+  /* ============================================================
+     GL BUFFER HELPERS
+     ============================================================ */
+  function bindBufferToAttr(buf,loc,size){
+    gl.bindBuffer(gl.ARRAY_BUFFER,buf); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc,size,gl.FLOAT,false,0,0);
+  }
+
+  /* ============================================================
+     SKELETON
+     ============================================================ */
+  const BASE_ROOT=[0,1.06,0];
+  const boneDefs=[]; const B={};
+  function addBone(name,parent,localPos,localRestQ,length,type){
+    const idx=boneDefs.length;
+    const pIdx=parent?B[parent]:-1;
+    const restPos=pIdx<0?localPos.slice():V.add(boneDefs[pIdx].restPos, Q.rot(boneDefs[pIdx].restQ, localPos));
+    const restQ=pIdx<0?localRestQ.slice():Q.mul(boneDefs[pIdx].restQ, localRestQ);
+    boneDefs.push({name,index:idx,parent:pIdx,localPos:localPos.slice(),localRestQ:localRestQ.slice(),restPos,restQ,length,type});
+    B[name]=idx;
+    return idx;
+  }
+
+  const IDQ=Q.id;
+  addBone('root',null,BASE_ROOT,IDQ,0.30,'root');
+  addBone('spine1','root',[0,0.05,0.01],IDQ,0.23,'spine');
+  addBone('spine2','spine1',[0,0.22,0.01],IDQ,0.25,'spine');
+  addBone('chest','spine2',[0,0.24,0.03],IDQ,0.30,'spine');
+  const NECK_LEN=0.24;
+  const neckRestQ=Q.basis([0,1,0.25],[0,0,1]);
+  addBone('neck','chest',[0,0.29,0.08],neckRestQ,NECK_LEN,'spine');
+  const headRestQ=Q.basis([0,0.20,1.0],[0,1,0]);
+  addBone('head','neck',[0,NECK_LEN,0],Q.mul(Q.inv(neckRestQ),headRestQ),0.80,'head');
+  // jaw hinges at the skull underside/cheek (skull bottom is at z~+0.03 in head space),
+  // angled slightly down from the snout so it stays attached and nestles under the maxilla
+  const jawRestQ=Q.basis([0,0.04,1.0],[0,1,0]);
+  addBone('jaw','head',[0,0.345,0.015],Q.mul(Q.inv(headRestQ),jawRestQ),0.50,'head');
+  addBone('innerJaw','head',[0,-0.10,0.025],IDQ,0.30,'head');
+
+  // dorsal tubes (inner 0, outer 1)
+  const TUBE_DEFS=[
+    {name:'tubeL0',side:-1,local:[-0.12,0.25,-0.10],dir:[-0.22,0.92,-0.34],len:0.49,outer:0},
+    {name:'tubeL1',side:-1,local:[-0.27,0.16,-0.095],dir:[-0.52,0.76,-0.40],len:0.59,outer:1},
+    {name:'tubeR0',side: 1,local:[ 0.12,0.25,-0.10],dir:[ 0.22,0.92,-0.34],len:0.53,outer:0},
+    {name:'tubeR1',side: 1,local:[ 0.27,0.16,-0.095],dir:[ 0.52,0.76,-0.40],len:0.64,outer:1}
+  ];
+  TUBE_DEFS.forEach(t=>{
+    const qw=Q.basis(t.dir,[0,0,1]);
+    addBone(t.name,'chest',t.local,Q.mul(Q.inv(boneDefs[B.chest].restQ),qw),t.len,'tube');
+  });
+
+  const DIGITS=[
+    {base:[-0.070,0.185,0.022], dir:[-0.38,1,0.16], l1:0.095, l2:0.125, r:0.027, claw:0.115},
+    {base:[-0.022,0.195,0.032], dir:[-0.10,1,0.22], l1:0.105, l2:0.140, r:0.029, claw:0.135},
+    {base:[ 0.030,0.190,0.020], dir:[ 0.16,1,0.10], l1:0.095, l2:0.125, r:0.027, claw:0.120},
+    {base:[ 0.072,0.120,-0.012],dir:[ 0.72,0.72,-0.18],l1:0.075, l2:0.090, r:0.025, claw:0.090}
+  ];
+  const SIDES=[{s:-1,n:'L'},{s:1,n:'R'}];
+  const L1=0.50, L2=0.54, HAND_LEN=0.20;
+  const THIGH_L=0.50, SHIN_L=0.54, FOOT_L=0.26, TOE_L=0.17;
+  const handRestQ={};
+  const chestRestQ=boneDefs[B.chest].restQ;
+  SIDES.forEach(({s,n})=>{
+    const qU=Q.basis([s*0.48,-1.0,0.08],[0,0,1]);
+    addBone('upperArm'+n,'chest',[s*0.34,0.20,0.02],Q.mul(Q.inv(chestRestQ),qU),L1,'arm');
+    const qF=Q.basis([s*0.12,-1.0,0.38],[0,0,1]);
+    addBone('forearm'+n,'upperArm'+n,[0,L1,0],Q.mul(Q.inv(qU),qF),L2,'arm');
+    const qH=Q.basis([s*0.08,-1.0,0.50],[0,0,1]);
+    addBone('hand'+n,'forearm'+n,[0,L2,0],Q.mul(Q.inv(qF),qH),HAND_LEN,'hand');
+    handRestQ[n]=qH;
+    DIGITS.forEach((d,i)=>{
+      const qd=Q.basis(d.dir,[0,0,1]);
+      addBone('f'+n+i+'a','hand'+n,d.base,qd,d.l1,'finger');
+      addBone('f'+n+i+'b','f'+n+i+'a',[0,d.l1,0],IDQ,d.l2,'finger');
+    });
+    const qT=Q.basis([s*0.16,-1.0,0.04],[0,0,1]);
+    addBone('thigh'+n,'root',[s*0.185,-0.035,0.005],qT,THIGH_L,'leg');
+    const qS=Q.basis([s*0.03,-1.0,0.02],[0,0,1]);
+    addBone('shin'+n,'thigh'+n,[0,THIGH_L,0],Q.mul(Q.inv(qT),qS),SHIN_L,'leg');
+    const qFootW=Q.basis([s*0.10,0,1.0],[0,1,0]);
+    addBone('foot'+n,'shin'+n,[0,SHIN_L,0],Q.mul(Q.inv(qS),qFootW),FOOT_L,'leg');
+    const qToeRel=Q.basis([0,1,-0.18],[0,0.18,1]);
+    addBone('toe'+n,'foot'+n,[0,0.235,-0.015],qToeRel,TOE_L,'leg');
+  });
+
+  // tail
+  const TAIL_N=10, TAIL_SEG=0.17, TAIL_BLADE=0.40;
+  const TAIL_DIRS=[
+    [0.10,-0.30,-0.95],[0.18,-0.35,-0.92],[0.35,-0.25,-0.90],[0.55,-0.10,-0.82],[0.75,0.05,-0.65],
+    [0.85,0.20,-0.45],[0.80,0.40,-0.25],[0.60,0.65,-0.08],[0.35,0.85,0.05],[0.15,0.95,0.15],[-0.05,0.90,0.42]
+  ];
+  let prevTailQ=boneDefs[B.root].restQ;
+  TAIL_DIRS.forEach((d,i)=>{
+    const qw=Q.basis(d,Math.abs(d[1])<0.84?[0,1,0]:[1,0,0]);
+    const name=i<TAIL_N?'tail'+i:'tailBlade';
+    addBone(name,i===0?'root':(i<TAIL_N?'tail'+(i-1):'tail'+(TAIL_N-1)),i===0?[0,-0.01,-0.16]:[0,TAIL_SEG,0],Q.mul(Q.inv(prevTailQ),qw),i<TAIL_N?TAIL_SEG:TAIL_BLADE,'tail');
+    prevTailQ=qw;
+  });
+  const NB=boneDefs.length;
+
+  /* ============================================================
+     ANATOMY / MESHES
+     ============================================================ */
+  // material indices match matOf() in CREATURE_FS: chitin, dark, glass, steel, bone
+  const MAT_NAMES=['chitin','dark','glass','steel','bone'];
+  const MAT_IDX={}; MAT_NAMES.forEach((n,i)=>MAT_IDX[n]=i);
+
+  const parts=[];
+  function addPart(geo,boneName,mat){ parts.push({geo,bone:B[boneName],mat:MAT_IDX[mat]}); }
+
+  // merge every rigid part into ONE skinned mesh (single draw call, 4 GPU buffers):
+  //   aPos float3 | aNrm short3 (normalized) | aShade ubyte (normalized) | aBM ubyte2 (bone, material)
+  function buildSkinnedMesh(){
+    let totalV=0,totalI=0;
+    for(const p of parts){ totalV+=p.geo.pos.length/3; totalI+=p.geo.idx.length; }
+    const use32=totalV>65536;
+    if(use32) gl.getExtension('OES_element_index_uint');
+    const pos=new Float32Array(totalV*3), nrm=new Int16Array(totalV*3), sh=new Uint8Array(totalV), bm=new Uint8Array(totalV*2);
+    const idx=use32?new Uint32Array(totalI):new Uint16Array(totalI);
+    let vo=0, io=0;
+    for(const p of parts){
+      const g=p.geo, n=g.pos.length/3;
+      pos.set(g.pos,vo*3);
+      for(let i=0;i<n*3;i++){ const v=Math.round(g.nrm[i]*32767); nrm[vo*3+i]=v>32767?32767:(v<-32767?-32767:v); }
+      for(let i=0;i<n;i++){
+        sh[vo+i]=Math.round(clamp(g.shade[i],0,1)*255);
+        bm[(vo+i)*2]=p.bone; bm[(vo+i)*2+1]=p.mat;
+      }
+      for(let i=0;i<g.idx.length;i++) idx[io+i]=g.idx[i]+vo;
+      vo+=n; io+=g.idx.length;
+    }
+    parts.length=0;
+    const mk=(target,data)=>{ const b=gl.createBuffer(); gl.bindBuffer(target,b); gl.bufferData(target,data,gl.STATIC_DRAW); return b; };
+    return {
+      bPos:mk(gl.ARRAY_BUFFER,pos), bNrm:mk(gl.ARRAY_BUFFER,nrm), bSh:mk(gl.ARRAY_BUFFER,sh), bBM:mk(gl.ARRAY_BUFFER,bm),
+      bIdx:mk(gl.ELEMENT_ARRAY_BUFFER,idx), count:totalI, type:use32?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT,
+      verts:totalV, tris:totalI/3
+    };
+  }
+
+  function buildMeshes(){
+    /* ---------- pelvis / root ---------- */
+    addPart(ellipsoid(0,0.035,0.012,0.196,0.162,0.156,{R:12,K:20,rib:0.055,ribFreq:3,strand:0.035,strandFreq:3,phase:0.4}),'root','chitin');
+    SIDES.forEach(({s,n})=>{
+      addPart(ellipsoid(s*0.185,-0.035,0.005,0.088,0.097,0.088,{R:9,K:14,rib:0.07,ribFreq:2,strand:0.04,strandFreq:3}),'root','chitin');
+      // hip fins
+      addPart(sweep([[s*0.195,0.125,-0.055],[s*0.285,0.105,-0.12],[s*0.34,0.035,-0.175]], [0.048,0.042,0.003], {R:10,K:8,ref:[0,1,0],rxMul:1,rzMul:0.42,shade:0.92}),'root','dark');
+      addPart(sweep([[s*0.12,0.13,-0.11],[s*0.17,0.075,-0.20],[s*0.17,0.005,-0.27]], [0.036,0.03,0.003], {R:9,K:8,ref:[1,0,0],rzMul:0.5,shade:0.95}),'root','chitin');
+    });
+    // pelvic keel
+    addPart(sweep([[0,-0.065,0.115],[0,-0.145,0.168],[0,-0.205,0.162]], [0.05,0.04,0.003], {R:10,K:10,ref:[1,0,0],rxMul:0.55,rzMul:1.15,shade:0.95}),'root','chitin');
+    // sacral spikes
+    addPart(sweep([[0,0.075,-0.135],[0,0.04,-0.235],[0,-0.04,-0.32]], [0.042,0.03,0.003], {R:10,K:8,ref:[1,0,0],rzMul:0.55}),'root','dark');
+    addPart(sweep([[0,-0.005,-0.14],[0,-0.04,-0.225],[0,-0.11,-0.28]], [0.034,0.024,0.003], {R:9,K:8,ref:[1,0,0],rzMul:0.55}),'root','dark');
+
+    /* ---------- spine1 (abdomen) ---------- */
+    function abdomen(o){
+      return loftY({y0:-0.035,y1:0.255,R:14,K:14,
+        r:(t,th)=>{
+          const base=sampleTable([0,0.25,0.7,1],[o.r0,o.r1,o.r2,o.r3],t);
+          const rib=0.07*Math.cos(t*Math.PI*o.ribs+o.phase);
+          const strand=0.055*Math.cos(5*th+t*5.0+o.twist)+0.028*Math.cos(3*th-t*2.2);
+          const m=1+rib+strand;
+          return base*m;
+        },
+        rzMul:0.93,
+        shade:(t,th)=>{ const rib=Math.cos(t*Math.PI*o.ribs+o.phase), st=Math.cos(5*th+t*5.0+o.twist); return 0.58+0.42*clamp(0.55+0.6*rib+0.35*st,0,1); }
+      });
+    }
+    addPart(abdomen({r0:0.100,r1:0.135,r2:0.140,r3:0.147,ribs:4,phase:0.5,twist:0.6}),'spine1','chitin');
+    addPart(sweep([[0,0.07,-0.115],[0,0.10,-0.195],[0,0.175,-0.245]], [0.036,0.028,0.003], {R:9,K:8,ref:[1,0,0],rzMul:0.55}),'spine1','dark');
+    addPart(sweep([[0,0.0,-0.13],[0,0.03,-0.205],[0,0.08,-0.265]], [0.032,0.024,0.003], {R:9,K:8,ref:[1,0,0],rzMul:0.55}),'spine1','dark');
+
+    /* ---------- spine2 ---------- */
+    addPart(abdomen({r0:0.138,r1:0.168,r2:0.172,r3:0.158,ribs:5,phase:1.2,twist:1.4}),'spine2','chitin');
+    addPart(sweep([[0,0.02,-0.145],[0,0.06,-0.235],[0,0.14,-0.29]], [0.04,0.031,0.003], {R:10,K:8,ref:[1,0,0],rzMul:0.55}),'spine2','dark');
+    addPart(sweep([[0,0.10,-0.155],[0,0.145,-0.24],[0,0.23,-0.28]], [0.036,0.027,0.003], {R:9,K:8,ref:[1,0,0],rzMul:0.55}),'spine2','dark');
+    addPart(sweep([[0,0.19,-0.14],[0,0.24,-0.21],[0,0.31,-0.24]], [0.032,0.024,0.003], {R:9,K:8,ref:[1,0,0],rzMul:0.55}),'spine2','dark');
+
+    /* ---------- chest ---------- */
+    addPart(loftY({y0:-0.04,y1:0.32,R:18,K:18,
+      r:(t,th)=>{
+        const base=sampleTable([0,0.2,0.55,0.85,1],[0.160,0.190,0.200,0.185,0.148],t);
+        const rib=0.055*Math.cos(t*Math.PI*6+0.4);
+        const strand=0.052*Math.cos(6*th+t*4.2)+0.025*Math.cos(4*th-t*3.0+0.7);
+        return base*(1+rib+strand);
+      },
+      rx:null, rxMulUnused:0, rzMul:0.86,
+      shade:(t,th)=>{ const rib=Math.cos(t*Math.PI*6+0.4), st=Math.cos(6*th+t*4.2); return 0.56+0.44*clamp(0.55+0.6*rib+0.4*st,0,1); }
+    }),'chest','chitin');
+    // rib arches: two sides x four
+    const ribY=[0.015,0.078,0.141,0.203];
+    for(let i=0;i<4;i++){
+      const y0=ribY[i], yDrop=0.058+0.01*i, rxA=[0.214,0.230,0.236,0.220][i], rzA=[0.160,0.172,0.176,0.162][i], rT=[0.024,0.026,0.026,0.023][i];
+      SIDES.forEach(({s})=>{
+        const pts=[]; const N=9;
+        for(let q=0;q<N;q++){
+          const u=q/(N-1), phi=0.10*Math.PI+(0.86*Math.PI-0.10*Math.PI)*u;
+          pts.push([s*Math.sin(phi)*rxA, y0-yDrop*Math.pow(u,1.35), 0.012-Math.cos(phi)*rzA]);
+        }
+        addPart(sweep(pts,(t)=>rT*sampleTable([0,0.14,0.5,0.86,1],[0.82,1.0,0.96,0.8,0.42],t),{R:16,K:10,ref:[0,1,0],shade:0.95}),'chest','chitin');
+      });
+    }
+    // sternum plate
+    addPart(sweep([[0,-0.035,0.165],[0,0.055,0.2],[0,0.16,0.212],[0,0.255,0.185],[0,0.3,0.135]],[0.036,0.055,0.06,0.052,0.028],{R:16,K:12,ref:[1,0,0],rxMul:0.58,rzMul:1.22,shade:0.93}),'chest','chitin');
+    // dorsal crest blades
+    for(let i=0;i<5;i++){
+      const y=0.005+i*0.062, z=-0.16-(i===2?0.01:0);
+      addPart(sweep([[0,y,z],[0,y+0.035,z-0.075],[0,y+0.115-i*0.006,z-0.12+i*0.008]],[0.046,0.034,0.003],{R:10,K:8,ref:[1,0,0],rzMul:0.55,shade:0.92}),'chest','dark');
+    }
+    // collar yoke
+    addPart(sweep([[-0.33,0.205,0.02],[-0.2,0.272,0.055],[0,0.298,0.075],[0.2,0.272,0.055],[0.33,0.205,0.02]],(t)=>{const b=0.034+0.016*Math.sin(t*Math.PI);return b*(1+0.08*Math.cos(t*Math.PI*14));},{R:20,K:10,ref:[0,0,1],shade:0.9}),'chest','chitin');
+    // shoulder girdle sockets
+    SIDES.forEach(({s,n})=>{
+      addPart(ellipsoid(s*0.335,0.20,0.02,0.118,0.13,0.118,{R:10,K:16,rib:0.07,ribFreq:2,strand:0.04,strandFreq:3,phase:s*0.5}),'chest','chitin');
+    });
+
+    /* ---------- neck ---------- */
+    addPart(loftY({y0:-0.04,y1:0.255,R:14,K:14,
+      r:(t,th)=>{ const base=mix(0.098,0.072,t)+0.008*Math.sin(t*Math.PI); const rib=0.05*Math.cos(t*Math.PI*10); const st=0.05*Math.cos(5*th+t*5); return base*(1+rib+st); },
+      shade:(t,th)=>{ const rib=Math.cos(t*Math.PI*10); return 0.6+0.4*clamp(0.55+0.6*rib,0,1); }
+    }),'neck','chitin');
+    [0.25,0.5,0.78,1.05].forEach((a,i)=>{
+      const pts=[]; for(let q=0;q<=5;q++){ const t=q/5, y=-0.02+t*0.25, r=mix(0.102,0.076,t)+0.005; pts.push([Math.cos(a*Math.PI*2)*r, y, Math.sin(a*Math.PI*2)*r*0.92]); }
+      addPart(sweep(pts,(t)=>0.018+0.008*Math.sin(t*Math.PI),{R:12,K:8,ref:[1,0,0],shade:1.0}),'neck','chitin');
+    });
+
+    /* ---------- head ---------- */
+    const HX=[-0.25,-0.15,-0.02,0.14,0.32,0.50,0.66,0.77,0.83];
+    const HRX=[0.020,0.080,0.122,0.149,0.156,0.136,0.100,0.058,0.010];
+    const HRZ=[0.016,0.065,0.116,0.144,0.150,0.131,0.092,0.050,0.008];
+    const HCZ=[0.050,0.098,0.140,0.170,0.181,0.158,0.118,0.066,0.020];
+    const hRx=(y)=>sampleTable(HX,HRX,y), hRz=(y)=>sampleTable(HX,HRZ,y), hCz=(y)=>sampleTable(HX,HCZ,y);
+    addPart(loftY({y0:-0.25,y1:0.83,R:30,K:28,
+      rx:(t,th)=>{ const y=mix(-0.25,0.83,t); const m=1+0.012*Math.cos(6*th+y*8.0)*(0.5+0.5*Math.sin(Math.PI*t)); return hRx(y)*m; },
+      rz:(t,th)=>{ const y=mix(-0.25,0.83,t); const m=1+0.012*Math.cos(6*th+y*8.0)*(0.5+0.5*Math.sin(Math.PI*t)); return hRz(y)*m; },
+      cz:(t)=>hCz(mix(-0.25,0.83,t)),
+      shade:(t,th)=>0.95+0.05*Math.sin(Math.PI*t)
+    }),'head','chitin');
+    // cheek tubes / mandible cables
+    SIDES.forEach(({s})=>{
+      // upper lateral cable
+      let pts=[]; [-0.06,0.06,0.20,0.36,0.52,0.67,0.78].forEach(y=>{ const rx=hRx(y), rz=hRz(y), cz=hCz(y); pts.push([s*rx*0.93, y, cz-rz*0.34]); });
+      addPart(sweep(pts,(t)=>{const b=sampleTable([0,0.2,0.55,0.85,1],[0.022,0.035,0.036,0.027,0.010],t);return b*(1+0.13*Math.cos(t*Math.PI*16));},{R:26,K:10,ref:[0,1,0],shade:0.96}),'head','chitin');
+      // lower lateral cable
+      pts=[]; [-0.02,0.10,0.24,0.40,0.55,0.69,0.79].forEach(y=>{ const rx=hRx(y), rz=hRz(y), cz=hCz(y); pts.push([s*rx*0.78, y, cz-rz*0.74]); });
+      addPart(sweep(pts,(t)=>{const b=sampleTable([0,0.25,0.6,0.88,1],[0.016,0.029,0.030,0.022,0.007],t);return b*(1+0.12*Math.cos(t*Math.PI*18+0.5));},{R:24,K:10,ref:[0,1,0],shade:0.98}),'head','chitin');
+      // skull-base occipital cables
+      pts=[]; [-0.25,-0.16,-0.04,0.08].forEach(y=>{ const rx=hRx(y), rz=hRz(y), cz=hCz(y); pts.push([s*rx*1.06, y, cz+rz*0.15]); });
+      addPart(sweep(pts,(t)=>{const b=sampleTable([0,0.3,0.7,1],[0.020,0.036,0.038,0.02],t);return b*(1+0.10*Math.cos(t*Math.PI*12));},{R:16,K:10,ref:[0,1,0],shade:0.95}),'head','chitin');
+      // maxilla rim
+      pts=[]; [0.20,0.34,0.48,0.62,0.73,0.80,0.832].forEach(y=>{ const rx=hRx(y), rz=hRz(y), cz=hCz(y); pts.push([s*rx*0.66, y, cz-rz*0.86+0.014]); });
+      addPart(sweep(pts,[0.03,0.042,0.046,0.04,0.03,0.018,0.003],{R:20,K:10,ref:[0,1,0],rxMul:0.86,rzMul:1.0,shade:0.9}),'head','dark');
+      // small cheek thorns pointing back
+      addPart(sweep([[s*0.10,0.12,0.17],[s*0.135,0.045,0.215],[s*0.15,-0.035,0.205]],[0.030,0.022,0.003],{R:10,K:8,ref:[1,0,0],rzMul:0.55}),'head','dark');
+      // upper teeth
+      const tLen=[0.050,0.068,0.083,0.072,0.055];
+      for(let i=0;i<5;i++){
+        const y=0.43+i*0.076; const rx=hRx(y), rz=hRz(y), cz=hCz(y);
+        const x=s*rx*0.55, z=cz-rz*0.90+0.02;
+        const l=tLen[i];
+        addPart(sweep([[x,y,z],[x*0.92,y+0.020,z-l*0.42],[x*0.80,y+0.036,z-l]],[0.021,0.015,0.002],{R:5,K:6,ref:[1,0,0],shade:0.92}),'head','bone');
+      }
+      const fy=0.805, fz=hCz(fy)-hRz(fy)*0.9+0.012;
+      addPart(sweep([[s*0.022,fy-0.02,fz],[s*0.026,fy+0.004,fz-0.04],[s*0.028,fy+0.012,fz-0.085]],[0.018,0.013,0.002],{R:5,K:6,ref:[1,0,0]}),'head','bone');
+    });
+    // dome top ridge spines (subtle)
+    [0.02,0.11,0.20].forEach((y,i)=>{
+      addPart(sweep([[0,y,hCz(y)+hRz(y)*0.9-0.015],[0,y-0.03,hCz(y)+hRz(y)+0.025],[0,y-0.075,hCz(y)+hRz(y)+0.04]],[0.026-i*0.004,0.018-i*0.003,0.002],{R:8,K:8,ref:[1,0,0],rzMul:0.55}),'head','dark');
+    });
+
+    /* ---------- jaw ---------- */
+    const JY=[-0.03,0.05,0.18,0.32,0.44,0.52];
+    const JRX=[0.088,0.105,0.102,0.085,0.055,0.022];
+    const JRZ=[0.040,0.052,0.048,0.038,0.026,0.010];
+    const jRx=(y)=>sampleTable(JY,JRX,y), jRz=(y)=>sampleTable(JY,JRZ,y);
+    addPart(loftY({y0:-0.045,y1:0.51,R:14,K:16,
+      rx:(t,th)=>{ const y=mix(-0.045,0.51,t); return jRx(y)*(1+0.04*Math.cos(t*Math.PI*6+0.3)+0.025*Math.cos(4*th+t*4)); },
+      rz:(t,th)=>{ const y=mix(-0.045,0.51,t); return jRz(y)*(1+0.04*Math.cos(t*Math.PI*6+0.3)); },
+      cz:(t)=>-0.012-0.012*t,
+      shade:(t)=>0.72+0.28*clamp(0.55+0.6*Math.cos(t*Math.PI*6+0.3),0,1)
+    }),'jaw','chitin');
+    SIDES.forEach(({s})=>{
+      // jaw side mandible tubes
+      const pts=[]; [0.0,0.1,0.22,0.34,0.44,0.5].forEach(y=>{ pts.push([s*jRx(y)*0.9, y, -0.008]); });
+      addPart(sweep(pts,(t)=>{const b=sampleTable([0,0.2,0.55,0.85,1],[0.022,0.03,0.03,0.022,0.008],t);return b*(1+0.13*Math.cos(t*Math.PI*14));},{R:20,K:10,ref:[0,1,0],shade:0.97}),'jaw','chitin');
+      // lower teeth
+      for(let i=0;i<5;i++){
+        const y=0.23+i*0.058; const x=s*jRx(y)*0.62, z=-0.012-0.012*(y/0.51)+jRz(y)*0.88;
+        const l=[0.045,0.058,0.070,0.060,0.045][i];
+        addPart(sweep([[x,y,z],[x*0.94,y+0.015,z+l*0.45],[x*0.86,y+0.025,z+l]],[0.018,0.013,0.002],{R:5,K:6,ref:[1,0,0],shade:0.92}),'jaw','bone');
+      }
+      addPart(sweep([[s*0.018,0.495,-0.02],[s*0.022,0.51,0.012],[s*0.024,0.52,0.04]],[0.016,0.012,0.002],{R:5,K:6,ref:[1,0,0]}),'jaw','bone');
+      // jaw back hinge ball
+      addPart(ellipsoid(s*0.09,-0.005,-0.005,0.055,0.058,0.058,{R:8,K:12,rib:0.05,ribFreq:2}),'jaw','chitin');
+    });
+
+    /* ---------- inner jaw ---------- */
+    addPart(loftY({y0:-0.03,y1:0.3,R:12,K:12,
+      r:(t,th)=>{ const base=sampleTable([0,0.4,0.82,1],[0.052,0.055,0.045,0.052],t); const rib=0.06*Math.cos(t*Math.PI*8); return base*(1+rib+0.035*Math.cos(4*th+t*5)); },
+      shade:(t)=>0.65+0.35*clamp(0.55+0.6*Math.cos(t*Math.PI*8),0,1)
+    }),'innerJaw','chitin');
+    [0,0.25,0.5,0.75].forEach((a,i)=>{
+      const ang=a*TAU+Math.PI/4, x=Math.cos(ang)*0.03, z=Math.sin(ang)*0.03;
+      addPart(sweep([[x,0.275,z],[x*1.5,0.34,z*1.5],[x*2.0,0.43,z*2.0]],[0.018,0.013,0.002],{R:5,K:6,ref:[0,0,1],shade:0.95}),'innerJaw','bone');
+    });
+    addPart(sweep([[0,0.27,0.02],[0,0.34,-0.015],[0,0.40,-0.02]],[0.016,0.011,0.002],{R:5,K:6,ref:[1,0,0]}),'innerJaw','bone');
+
+    /* ---------- dorsal tubes ---------- */
+    TUBE_DEFS.forEach((t)=>{
+      const curve=(t.outer?0.17:0.13);
+      addPart(loftY({y0:-0.015,y1:t.len,R:22,K:18,
+        rx:(u)=>sampleTable([0,0.12,0.38,0.72,0.93,0.985,1],[0.047,0.051,0.058,0.055,0.043,0.045,0.062],u)*(1+0.02*Math.cos(u*Math.PI*9)),
+        rz:(u)=>sampleTable([0,0.12,0.38,0.72,0.93,0.985,1],[0.047,0.051,0.058,0.055,0.043,0.045,0.062],u)*(1+0.02*Math.cos(u*Math.PI*9)),
+        cz:(u,th)=>-curve*Math.pow(u,2.0)+0.002*Math.cos(th*5+u*6),
+        cx:(u)=>t.side*(0.025+0.025*t.outer)*Math.pow(u,2.2),
+        shade:(u)=>0.82+0.18*Math.sin(Math.PI*u),
+        capStart:true,capEnd:true
+      }),t.name,'glass');
+      // inner throat bore
+      addPart(loftY({y0:t.len-0.035,y1:t.len+0.012,R:4,K:14,rx:0.052,rz:0.052,cz:-curve*0.94,cx:t.side*(0.045+0.02*t.outer),shade:0.4,capStart:true,capEnd:true}),t.name,'dark');
+    });
+
+    /* ---------- arms ---------- */
+    SIDES.forEach(({s,n})=>{
+      // upper arm
+      addPart(loftY({y0:-0.035,y1:L1+0.025,R:16,K:14,
+        r:(t,th)=>{
+          const base=sampleTable([0,0.14,0.4,0.72,1],[0.075,0.087,0.085,0.073,0.054],t);
+          const rib=0.065*Math.cos(t*Math.PI*7+0.4+s);
+          const st=0.055*Math.cos(5*th+t*6.0+s*1.3)+0.022*Math.cos(3*th-t*4.0);
+          return base*(1+rib+st);
+        },
+        rzMul:0.92,
+        shade:(t,th)=>{const rib=Math.cos(t*Math.PI*7+0.4+s), st=Math.cos(5*th+t*6.0+s*1.3);return 0.57+0.43*clamp(0.55+0.6*rib+0.35*st,0,1);}
+      }),'upperArm'+n,'chitin');
+      // shoulder ball
+      addPart(ellipsoid(0,0,0,0.086,0.092,0.086,{R:9,K:14,rib:0.065,ribFreq:2,strand:0.035,strandFreq:3,phase:s}),'upperArm'+n,'chitin');
+      // raised tricep band
+      addPart(loftY({y0:0.33,y1:0.455,R:8,K:14,
+        r:(t,th)=>{const base=sampleTable([0,0.5,1],[0.082,0.080,0.065],t);const rib=0.12*Math.cos(t*Math.PI*4+th*2.0);return base*(1+rib);},
+        rzMul:0.94, shade:(t,th)=>0.7+0.3*clamp(0.5+0.5*Math.cos(t*Math.PI*4+th*2.0),0,1), capStart:false,capEnd:false
+      }),'upperArm'+n,'dark');
+
+      // forearm
+      addPart(loftY({y0:-0.035,y1:L2+0.03,R:18,K:14,
+        r:(t,th)=>{
+          const base=sampleTable([0,0.15,0.45,0.8,1],[0.076,0.069,0.062,0.052,0.043],t);
+          const rib=0.08*Math.cos(t*Math.PI*9+0.2+s*0.4);
+          const st=0.07*Math.cos(6*th+t*8.5+s*1.1)+0.025*Math.cos(4*th-t*5.0);
+          return base*(1+rib+st);
+        },
+        rzMul:0.92,
+        shade:(t,th)=>{const rib=Math.cos(t*Math.PI*9+0.2+s*0.4), st=Math.cos(6*th+t*8.5+s*1.1);return 0.55+0.45*clamp(0.55+0.6*rib+0.38*st,0,1);}
+      }),'forearm'+n,'chitin');
+      addPart(ellipsoid(0,0,0,0.078,0.081,0.076,{R:9,K:14,rib:0.065,ribFreq:2,strand:0.035,strandFreq:3,phase:1.2+s}),'forearm'+n,'chitin');
+      // elbow spurs
+      addPart(sweep([[0,0.035,0],[0.05,-0.02,-0.04],[0.085,-0.105,-0.085]],[0.026,0.020,0.003],{R:10,K:8,ref:[0,0,1],rzMul:0.6}),'forearm'+n,'dark');
+      addPart(sweep([[0,0.03,0],[-0.04,-0.025,-0.035],[-0.068,-0.095,-0.07]],[0.022,0.018,0.003],{R:10,K:8,ref:[0,0,1],rzMul:0.6}),'forearm'+n,'dark');
+      // wrist gauntlet
+      addPart(loftY({y0:L2-0.135,y1:L2-0.015,R:10,K:14,
+        r:(t,th)=>{const base=sampleTable([0,0.25,0.8,1],[0.050,0.060,0.056,0.048],t); const rb=0.12*Math.cos(t*Math.PI*5+th*1.0); return base*(1+rb);},
+        rzMul:0.94, shade:(t,th)=>0.62+0.38*clamp(0.5+0.55*Math.cos(t*Math.PI*5+th),0,1)
+      }),'forearm'+n,'glass');
+
+      // hand palm
+      addPart(loftY({y0:-0.025,y1:0.205,R:12,K:14,
+        rx:(t,th)=>{const base=sampleTable([0,0.2,0.55,0.85,1],[0.052,0.074,0.082,0.075,0.052],t); const st=0.06*Math.cos(4*th+t*5); return base*(1+0.04*Math.cos(t*Math.PI*5)+st);},
+        rz:(t,th)=>{const base=sampleTable([0,0.2,0.55,0.85,1],[0.035,0.043,0.043,0.038,0.027],t); const st=0.06*Math.cos(4*th+t*5); return base*(1+0.04*Math.cos(t*Math.PI*5)+st);},
+        shade:(t,th)=>0.65+0.35*clamp(0.5+0.5*Math.cos(t*Math.PI*5),0,1)
+      }),'hand'+n,'chitin');
+      addPart(ellipsoid(0,0,0,0.056,0.059,0.050,{R:8,K:12,rib:0.05,ribFreq:2}),'hand'+n,'chitin');
+      // knuckle ridge
+      addPart(ellipsoid(0,0.17,0.005,0.066,0.035,0.038,{R:8,K:12,rib:0.07,ribFreq:2,phase:0.3}),'hand'+n,'dark');
+
+      // fingers
+      DIGITS.forEach((d,i)=>{
+        const bnA='f'+n+i+'a', bnB='f'+n+i+'b', r=d.r;
+        addPart(loftY({y0:-0.012,y1:d.l1+0.012,R:8,K:10,
+          r:(t,th)=>{const base=mix(r,r*0.86,t)*(1+0.06*Math.cos(t*Math.PI*5)+0.04*Math.cos(3*th+t*4));return base;},
+          rzMul:0.94, shade:(t)=>0.7+0.3*clamp(0.55+0.5*Math.cos(t*Math.PI*5),0,1)
+        }),bnA,'chitin');
+        addPart(ellipsoid(0,0,0,r*1.13,r*1.16,r*1.13,{R:6,K:8,rib:0.05,ribFreq:2}),bnA,'chitin');
+        addPart(loftY({y0:-0.012,y1:d.l2+0.02,R:8,K:10,
+          r:(t,th)=>{const base=mix(r*0.84,r*0.56,t)*(1+0.07*Math.cos(t*Math.PI*5)+0.04*Math.cos(3*th-t*4));return base;},
+          rzMul:0.94, shade:(t)=>0.68+0.32*clamp(0.55+0.5*Math.cos(t*Math.PI*5),0,1)
+        }),bnB,'chitin');
+        addPart(ellipsoid(0,0,0,r*0.93,r*0.96,r*0.93,{R:6,K:8,rib:0.05,ribFreq:2}),bnB,'chitin');
+        const cl=d.claw, y0=d.l2-0.02;
+        addPart(sweep([[0,y0,0],[0,y0+cl*0.32,-cl*0.10],[0,y0+cl*0.65,-cl*0.27],[0,y0+cl*0.95,-cl*0.42]],[r*0.70,r*0.56,r*0.33,0.002],{R:7,K:7,ref:[1,0,0],rzMul:0.78,shade:0.95}),bnB,'steel');
+      });
+    });
+
+    /* ---------- legs ---------- */
+    SIDES.forEach(({s,n})=>{
+      // thigh
+      addPart(loftY({y0:-0.04,y1:THIGH_L+0.03,R:18,K:14,
+        r:(t,th)=>{
+          const base=sampleTable([0,0.14,0.42,0.74,1],[0.086,0.100,0.104,0.089,0.065],t);
+          const rib=0.06*Math.cos(t*Math.PI*9+0.3+s*0.5);
+          const st=0.06*Math.cos(5*th+t*5.5+s)+0.022*Math.cos(3*th-t*3.2);
+          return base*(1+rib+st);
+        },
+        rzMul:0.92,
+        shade:(t,th)=>{const rib=Math.cos(t*Math.PI*9+0.3+s*0.5), st=Math.cos(5*th+t*5.5+s);return 0.57+0.43*clamp(0.55+0.6*rib+0.36*st,0,1);}
+      }),'thigh'+n,'chitin');
+      addPart(ellipsoid(0,0,0,0.094,0.100,0.092,{R:9,K:14,rib:0.06,ribFreq:2,strand:0.035,strandFreq:3,phase:s*0.7}),'thigh'+n,'chitin');
+      // thigh guard band
+      addPart(loftY({y0:0.19,y1:0.32,R:10,K:14,
+        r:(t,th)=>{const base=sampleTable([0,0.35,0.7,1],[0.103,0.111,0.106,0.095],t); const rb=0.10*Math.cos(t*Math.PI*4+th*2.0+s); return base*(1+rb);},
+        rzMul:0.93, shade:(t,th)=>0.64+0.36*clamp(0.5+0.55*Math.cos(t*Math.PI*4+th*2.0+s),0,1), capStart:false,capEnd:false
+      }),'thigh'+n,'dark');
+
+      // shin
+      addPart(loftY({y0:-0.04,y1:SHIN_L+0.035,R:18,K:14,
+        r:(t,th)=>{
+          const base=sampleTable([0,0.2,0.5,0.8,1],[0.079,0.071,0.064,0.055,0.044],t);
+          const rib=0.075*Math.cos(t*Math.PI*11+0.1+s*0.3);
+          const st=0.075*Math.cos(6*th+t*7.5+s*1.2)+0.025*Math.cos(4*th-t*4.5);
+          return base*(1+rib+st);
+        },
+        rzMul:0.92,
+        shade:(t,th)=>{const rib=Math.cos(t*Math.PI*11+0.1+s*0.3), st=Math.cos(6*th+t*7.5+s*1.2);return 0.55+0.45*clamp(0.55+0.6*rib+0.38*st,0,1);}
+      }),'shin'+n,'chitin');
+      addPart(ellipsoid(0,0,0,0.087,0.093,0.087,{R:9,K:14,rib:0.06,ribFreq:2,strand:0.035,strandFreq:3,phase:0.4+s}),'shin'+n,'chitin');
+      // knee cap on local +Z
+      addPart(ellipsoid(0,0.022,0.068,0.050,0.066,0.040,{R:9,K:14,rib:0.075,ribFreq:2,phase:0.8}),'shin'+n,'chitin');
+      // calf blade
+      addPart(sweep([[0,0.11,-0.055],[0,0.075,-0.135],[0,-0.005,-0.185]],[0.035,0.028,0.003],{R:10,K:8,ref:[1,0,0],rzMul:0.55}),'shin'+n,'dark');
+      addPart(sweep([[0,0.30,-0.05],[0,0.27,-0.115],[0,0.22,-0.155]],[0.028,0.022,0.003],{R:9,K:8,ref:[1,0,0],rzMul:0.55}),'shin'+n,'dark');
+      // ankle gauntlet
+      addPart(loftY({y0:SHIN_L-0.12,y1:SHIN_L+0.01,R:10,K:14,
+        r:(t,th)=>{const base=sampleTable([0,0.3,0.8,1],[0.054,0.062,0.057,0.050],t); const rb=0.12*Math.cos(t*Math.PI*5+th); return base*(1+rb);},
+        rzMul:0.94, shade:(t,th)=>0.62+0.38*clamp(0.5+0.55*Math.cos(t*Math.PI*5+th),0,1)
+      }),'shin'+n,'glass');
+
+      // foot
+      addPart(loftY({y0:-0.10,y1:0.265,R:14,K:14,
+        rx:(t,th)=>{const base=sampleTable([0,0.18,0.42,0.74,1],[0.038,0.055,0.070,0.077,0.054],t); return base*(1+0.04*Math.cos(t*Math.PI*5)+0.03*Math.cos(4*th+t*3));},
+        rz:(t,th)=>{const base=sampleTable([0,0.18,0.42,0.74,1],[0.028,0.042,0.049,0.045,0.031],t); return base*(1+0.04*Math.cos(t*Math.PI*5)+0.03*Math.cos(4*th+t*3));},
+        cz:(t)=>-0.008+0.006*Math.sin(t*Math.PI),
+        shade:(t)=>0.65+0.35*clamp(0.55+0.5*Math.cos(t*Math.PI*5),0,1)
+      }),'foot'+n,'chitin');
+      addPart(ellipsoid(0,-0.005,0.002,0.056,0.066,0.063,{R:8,K:14,rib:0.06,ribFreq:2,phase:0.9}),'foot'+n,'chitin');
+      // instep ridges
+      addPart(sweep([[0,-0.02,0.048],[0,0.07,0.058],[0,0.16,0.047],[0,0.235,0.022]],[0.03,0.037,0.03,0.012],{R:12,K:9,ref:[1,0,0],rzMul:0.8,shade:0.95}),'foot'+n,'dark');
+      addPart(sweep([[-0.055,0.02,0.038],[-0.068,0.09,0.045],[-0.055,0.18,0.028]],[0.022,0.03,0.012],{R:10,K:8,ref:[1,0,0],rzMul:0.8,shade:0.95}),'foot'+n,'dark');
+      addPart(sweep([[0.055,0.02,0.038],[0.068,0.09,0.045],[0.055,0.18,0.028]],[0.022,0.03,0.012],{R:10,K:8,ref:[1,0,0],rzMul:0.8,shade:0.95}),'foot'+n,'dark');
+      // heel spur
+      addPart(sweep([[0,-0.075,0.012],[0,-0.155,0.036],[0,-0.225,0.095]],[0.036,0.027,0.003],{R:12,K:9,ref:[1,0,0],rzMul:0.68,shade:0.96}),'foot'+n,'steel');
+
+      // toes
+      addPart(ellipsoid(0,0.006,0.0,0.072,0.036,0.030,{R:8,K:14,rib:0.06,ribFreq:2}),'toe'+n,'chitin');
+      const toeX=[-0.062,0.0,0.062];
+      for(let i=0;i<3;i++){
+        const tx=toeX[i], mid=tx===0?-0.012:0;
+        addPart(sweep([[tx*0.78,-0.008,-0.004],[tx*1.02,0.07,-0.028],[tx*1.22,0.145,-0.082+mid]],[0.030,0.024,0.013,0.002],{R:8,K:7,ref:[1,0,0],rzMul:0.76,shade:0.96}),'toe'+n,'steel');
+        addPart(sweep([[tx*0.9,0.0,0.012],[tx*1.15,0.05,0.025],[tx*1.35,0.095,0.02]],[0.014,0.01,0.002],{R:5,K:6,ref:[0,1,0],rzMul:0.7}),'toe'+n,'steel');
+      }
+    });
+
+    /* ---------- tail ---------- */
+    for(let i=0;i<TAIL_N;i++){
+      const u=i/(TAIL_N-1), baseR=mix(0.075,0.038,u);
+      addPart(loftY({y0:-0.02,y1:TAIL_SEG+0.022,R:10,K:12,
+        r:(t,th)=>{
+          const base=baseR*mix(1.12,0.94,clamp(t*1.5,0,1))*mix(0.94,1.0,t);
+          const rib=0.085*Math.cos(t*Math.PI*4.0+i*0.7);
+          const st=0.055*Math.cos(4*th+t*5.0+i*0.9)+0.025*Math.cos(2*th-t*3.0);
+          return base*(1+rib+st);
+        },
+        rzMul:0.92,
+        shade:(t,th)=>{const rib=Math.cos(t*Math.PI*4.0+i*0.7), st=Math.cos(4*th+t*5.0+i*0.9);return 0.56+0.44*clamp(0.55+0.6*rib+0.35*st,0,1);}
+      }),'tail'+i,'chitin');
+      // dorsal fin blade
+      const zr=baseR*0.86, fin=0.05+0.045*Math.sin(u*Math.PI)+0.02*u;
+      addPart(sweep([[0,0.025,zr*0.7],[0,0.085,zr+fin*0.55],[0,0.165,zr+fin]],[0.036,0.028,0.003],{R:9,K:8,ref:[1,0,0],rxMul:1.35,rzMul:0.5,shade:0.95}),'tail'+i,'dark');
+    }
+    // tail blade
+    addPart(loftY({y0:0,y1:TAIL_BLADE,R:18,K:14,
+      rx:(t)=>sampleTable([0,0.1,0.28,0.52,0.78,1],[0.044,0.060,0.077,0.068,0.041,0.002],t),
+      rz:(t)=>sampleTable([0,0.1,0.28,0.52,0.78,1],[0.035,0.043,0.040,0.029,0.015,0.002],t),
+      cz:(t)=>{const y=t*TAIL_BLADE; return sampleTable([0,0.04,0.14,0.26,0.40],[0,0.012,0.034,0.05,0.04],y);},
+      shade:(t)=>0.85+0.15*Math.sin(t*Math.PI), capStart:true, capEnd:true
+    }),'tailBlade','steel');
+  }
+  buildMeshes();
+  const body = buildSkinnedMesh();
+
+  /* ============================================================
+     ANIMATION / RIG
+     ============================================================ */
+  const worldM=new Array(NB), worldQ=new Array(NB), worldP=new Array(NB);
+  // packed bone transforms for GPU skinning: quaternion (xyzw) + translation (xyz) per bone
+  const boneQData=new Float32Array(NB*4), boneTData=new Float32Array(NB*3);
+  const state={mode:'idle',stageT:0,time:0,paused:false,rig:false,autoOrbit:true,speed:1};
+  const BASE_ROOT_POS=BASE_ROOT.slice();
+
+  function fk(i, dq, overridePos){
+    const b=boneDefs[i];
+    let pos,q;
+    if(b.parent<0){
+      pos=V.add(BASE_ROOT_POS,[P.rootX,P.rootY,P.rootZ]);
+      q=dq||Q.id;
+    } else {
+      pos=M4.point(worldM[b.parent], overridePos||b.localPos);
+      q=Q.mul(Q.mul(worldQ[b.parent], dq||Q.id), b.localRestQ);
+    }
+    worldQ[i]=q; worldP[i]=pos; worldM[i]=Q.toM4(q,pos);
+  }
+
+  function solveIK(A,T,l1,l2,pole){
+    const dv=V.sub(T,A); let d=V.len(dv);
+    const u=d>1e-5?V.mul(dv,1/d):[0,-1,0];
+    d=clamp(d,Math.abs(l1-l2)+0.02,l1+l2-0.004);
+    const C=V.madd(A,u,d);
+    let p=V.madd(pole,u,-V.dot(pole,u));
+    if(V.len(p)<1e-4){ p=V.cross(u,[1,0,0]); if(V.len(p)<1e-4) p=V.cross(u,[0,0,1]); }
+    p=V.norm(p);
+    const a=(l1*l1-l2*l2+d*d)/(2*d);
+    const h=Math.sqrt(Math.max(0,l1*l1-a*a));
+    const Bp=V.add(V.madd(A,u,a),V.mul(p,h));
+    return {A,B:Bp,C,dirU:V.norm(V.sub(Bp,A)),dirL:V.norm(V.sub(C,Bp))};
+  }
+
+  /* ---------- pose definition ---------- */
+  const THIGH_LEN=THIGH_L, SHIN_LEN=SHIN_L;
+  function blankPose(){
+    return {
+      rootX:0,rootY:-0.155,rootZ:0,rootPitch:0.10,rootYaw:-0.08,rootRoll:0,
+      s1x:0.15,s2x:0.19,chx:0.18,s1z:0,s2z:0,chz:0,s1y:0,s2y:0,chy:-0.08,
+      neckx:-0.10,neckz:0.04,necky:0,headx:0.20,headz:0.15,heady:0.04,
+      jaw:0.05,innerOut:0,
+      armLx:-0.42,armLy:0.64,armLz:0.05, armRx:0.42,armRy:0.64,armRz:0.05,
+      handLx:-0.18,handLy:-0.28,handLz:0.10, handRx:0.22,handRy:0.32,handRz:-0.12,handW:0,
+      footLx:-0.30,footLy:0.112,footLz:-0.06,footLyaw:-0.30,footLpitch:0.0,footLroll:0.03,
+      footRx:0.285,footRy:0.112,footRz:0.20,footRyaw:0.20,footRpitch:-0.02,footRroll:-0.03,
+      toeL:0.16,toeR:0.16,curlL:0.42,curlR:0.62,
+      armPoleX:0.30,armPoleY:0.10,armPoleZ:-1.0, legPoleX:0.20,legPoleY:0.0,legPoleZ:1.0,
+      tubeFlare:0.0,tubeSway:0.08,
+      tailAmp:0.15,tailLift:0.0,tailSpeed:1.55,tailPhase:0.6
+    };
+  }
+  const POSE_KEYS=Object.keys(blankPose());
+  let P=blankPose();
+  const TMP=new Array(POSE_KEYS.length);
+  function blendPoseToward(target,alpha){ for(let i=0;i<POSE_KEYS.length;i++){ const k=POSE_KEYS[i]; P[k]+=(target[k]-P[k])*alpha; } }
+  function pulse(t,t0,t1,t2,t3){
+    if(t<t0||t>=t3) return 0;
+    if(t<t1) return sstep(t0,t1,t);
+    if(t<t2) return 1;
+    return 1-sstep(t2,t3,t);
+  }
+
+  function poseIdle(t){
+    const p=blankPose();
+    const s=Math.sin, c=Math.cos;
+    p.rootX=0.022*s(t*0.57+0.4);
+    p.rootY=-0.155+0.016*s(t*1.45)+0.008*s(t*0.63+1.1);
+    p.rootZ=0.015*s(t*0.5+1.0);
+    p.rootPitch=0.10+0.022*s(t*1.45+0.3);
+    p.rootYaw=-0.08+0.055*s(t*0.31+0.2);
+    p.rootRoll=0.022*s(t*0.8+0.5);
+    p.s1x=0.15+0.018*s(t*1.45+0.2); p.s2x=0.19+0.024*s(t*1.45+0.5); p.chx=0.18+0.034*s(t*1.45+0.8);
+    p.s1z=0.018*s(t*0.6); p.s2z=-0.022*s(t*0.6+0.4); p.chz=0.018*s(t*0.6+0.9);
+    p.chy=-0.08+0.055*s(t*0.42+0.3);
+    p.neckx=-0.10+0.028*s(t*1.45+1.0);
+    p.neckz=0.05*s(t*0.5+1.0);
+    p.headx=0.20+0.055*s(t*0.53+1.2);
+    p.headz=0.15+0.24*s(t*0.37)+0.04*s(t*1.1);
+    p.heady=0.05*s(t*0.71);
+    p.jaw=0.05+0.05*(0.5+0.5*s(t*0.86+0.2));
+    // arms hang at the sides, slight sway
+    p.armLx=-0.42+0.025*s(t*0.5+1.0); p.armLy=0.64+0.025*s(t*1.25+1.0); p.armLz=0.05+0.04*s(t*0.4);
+    p.armRx=0.42+0.025*s(t*0.6+2.0); p.armRy=0.64+0.025*s(t*1.3+0.4); p.armRz=0.05+0.04*s(t*0.45+1.0);
+    p.handLx=-0.18+0.09*s(t*0.72+0.4); p.handLy=-0.28+0.06*s(t*0.5); p.handLz=0.10+0.1*s(t*0.65);
+    p.handRx=0.22+0.1*s(t*0.8+1.0); p.handRy=0.32+0.08*s(t*0.55+0.3); p.handRz=-0.12+0.1*s(t*0.7+2.0);
+    p.curlL=0.44+0.08*s(t*1.8+0.3)+0.04*s(t*3.1); p.curlR=0.62+0.09*s(t*2.0+1.4)+0.04*s(t*3.4+0.7);
+    p.tubeSway=0.10+0.04*s(t*0.8); p.tubeFlare=0.02+0.03*s(t*0.65+0.4);
+    p.tailAmp=0.16+0.03*s(t*0.7); p.tailLift=0.06*s(t*0.9+0.5); p.tailSpeed=1.55; p.tailPhase=0.6+t*0.25;
+    return p;
+  }
+
+  // Crawling stalk: low quadrupedal ripmaw crawl with a diagonal gait
+  // (left hand + right foot swing together, then right hand + left foot).
+  function poseStalk(t,st){
+    const p=blankPose();
+    const s=Math.sin, c=Math.cos;
+    const PER=0.92, w=TAU/PER, ph=st*w;
+    const aL=ph, aR=ph+Math.PI, lL=ph+Math.PI, lR=ph;
+    const lift=(a)=>Math.max(0,s(a));
+    // hands: long reach forward past the chest, drag back beside the ribs;
+    // claws flat on the ground, palm down (handW)
+    p.handW=1;
+    p.armLx=-0.48-0.05*c(aL); p.armRx=0.48+0.05*c(aR);
+    p.armLz=0.68-0.34*c(aL);  p.armRz=0.68-0.34*c(aR);
+    p.armLy=0.150+0.20*lift(aL)+0.06*lift(aL)*lift(aL);
+    p.armRy=0.150+0.20*lift(aR)+0.06*lift(aR)*lift(aR);
+    // elbows flare high & wide, knees splay out like a hunting lizard
+    p.armPoleX=0.95; p.armPoleY=0.80; p.armPoleZ=-0.30;
+    p.legPoleX=0.85; p.legPoleY=0.35; p.legPoleZ=0.65;
+    // hands: palm down, claws gripping the floor when planted (handW does the main orientation)
+    p.handLx=-0.06-0.22*lift(aL); p.handLy=0.0; p.handLz=0.30+0.25*lift(aL);
+    p.handRx=-0.06-0.22*lift(aR); p.handRy=0.0; p.handRz=-0.30-0.25*lift(aR);
+    // feet: crouched, stepping under the hips
+    p.footLx=-0.31-0.04*c(lL); p.footRx=0.31+0.04*c(lR);
+    p.footLz=0.02-0.22*c(lL);  p.footRz=0.02-0.22*c(lR);
+    p.footLy=0.128+0.15*lift(lL); p.footRy=0.128+0.15*lift(lR);
+    p.footLpitch=-0.04+0.30*lift(lL); p.footRpitch=-0.04+0.30*lift(lR);
+    p.footLyaw=-0.42+0.12*lift(lL); p.footRyaw=0.42-0.12*lift(lR);
+    p.toeL=0.16-0.14*lift(lL); p.toeR=0.16-0.14*lift(lR);
+    // low, forward-sloping torso with a lateral crawl wriggle
+    p.rootX=0.05*s(ph+0.4);
+    p.rootY=-0.545+0.032*c(2*ph+0.5)+0.008*s(t*1.1);
+    p.rootZ=0.06+0.045*s(2*ph+0.7);
+    p.rootPitch=0.62+0.04*c(2*ph+0.4);
+    p.rootYaw=-0.02+0.12*s(ph+0.1);
+    p.rootRoll=0.07*s(ph+0.3);
+    p.s1x=0.25+0.03*c(2*ph+0.2); p.s2x=0.30+0.03*c(2*ph+0.5); p.chx=0.24+0.03*c(2*ph+0.8);
+    p.s1z=0.04*s(ph+0.2); p.s2z=0.045*s(ph+0.6); p.chz=-0.05*s(ph+0.4);
+    p.chy=0.16*s(ph+0.1);
+    p.neckx=-0.06+0.04*c(2*ph+0.9);
+    p.neckz=0.10*s(ph+1.1);
+    p.headx=1.30+0.06*s(2*ph+0.2)+0.04*s(t*0.9);
+    p.headz=0.10+0.10*s(ph*0.5+0.7)+0.12*s(t*0.4);
+    p.heady=0.06*s(ph+1.1);
+    p.jaw=0.16+0.09*(0.5+0.5*s(t*1.5+0.5));
+    p.curlL=0.14+0.42*lift(aL)+0.05*s(t*2.2); p.curlR=0.14+0.42*lift(aR)+0.05*s(t*2.1);
+    p.tubeSway=0.18+0.06*s(ph*2); p.tubeFlare=0.06+0.05*s(ph);
+    p.tailAmp=0.32+0.08*s(ph); p.tailLift=0.32+0.10*s(ph*0.5); p.tailSpeed=2.1; p.tailPhase=0.3+t*0.4;
+    return p;
+  }
+
+  function poseRoar(t,st){
+    const p=poseIdle(t);
+    const inhale=pulse(st,0.0,0.46,0.72,1.02);
+    const burst=pulse(st,0.86,1.24,2.58,3.12);
+    const inner=pulse(st,1.02,1.42,2.42,2.92);
+    const tremble=burst*Math.sin(st*25.0);
+    const tremble2=burst*Math.sin(st*31.0+0.8);
+    // inhale / coil
+    p.rootY-=0.13*inhale; p.rootZ-=0.06*inhale; p.rootPitch+=0.10*inhale;
+    p.s1x+=0.07*inhale; p.s2x+=0.11*inhale; p.chx+=0.12*inhale;
+    p.neckx+=0.14*inhale; p.headx-=0.28*inhale; p.headz-=0.10*inhale;
+    p.armLx+=0.14*inhale; p.armLy-=0.11*inhale; p.armLz-=0.22*inhale;
+    p.armRx-=0.13*inhale; p.armRy-=0.10*inhale; p.armRz-=0.24*inhale;
+    p.curlL+=0.38*inhale; p.curlR+=0.38*inhale; p.toeL+=0.06*inhale; p.toeR+=0.06*inhale;
+    p.tubeFlare-=0.18*inhale; p.tailAmp-=0.08*inhale; p.tailLift-=0.12*inhale;
+    // burst / roar
+    p.rootY+=0.07*burst; p.rootZ-=0.03*burst; p.rootPitch-=0.03*burst+(0.008*inhale*tremble);
+    p.rootYaw+=0.06*burst; p.rootRoll+=0.012*tremble2*burst;
+    p.s1x-=0.08*burst; p.s2x-=0.07*burst; p.chx-=0.05*burst;
+    p.chy+=0.12*burst; p.chz+=0.018*tremble;
+    p.neckx-=0.12*burst; p.neckz+=0.04*tremble2;
+    p.headx+=0.46*burst+0.03*tremble; p.headz=0.15+0.08*burst+0.055*tremble2; p.heady+=0.05*tremble;
+    p.jaw=0.06+0.62*burst+0.035*tremble2; p.innerOut=1.15*inner;
+    p.armLx-=0.24*burst; p.armLy+=0.24*burst+0.015*tremble; p.armLz-=0.04*burst;
+    p.armRx+=0.18*burst; p.armRy+=0.56*burst-0.015*tremble; p.armRz-=0.33*burst;
+    p.handLx-=0.25*burst; p.handLy-=0.70*burst; p.handLz+=0.40*burst;
+    p.handRx-=0.20*burst; p.handRy+=0.65*burst; p.handRz-=0.35*burst;
+    p.curlL-=0.38*burst; p.curlR-=0.52*burst;
+    p.toeL-=0.04*burst; p.toeR-=0.04*burst;
+    p.tubeFlare+=0.42*burst+0.06*inhale*tremble;
+    p.tubeSway+=0.26*burst;
+    p.tailAmp+=0.22*burst; p.tailLift+=0.26*burst; p.tailSpeed=1.6+1.2*burst; p.tailPhase+=0.9*burst;
+    return p;
+  }
+
+  function poseLunge(t,st){
+    const p=poseIdle(t);
+    const coil=pulse(st,0.0,0.36,0.58,0.92);
+    const leap=pulse(st,0.70,1.00,1.22,1.72);
+    const strike=pulse(st,0.72,0.94,1.50,1.68); // claws extended toward the target
+    const reach=pulse(st,0.72,0.90,1.00,1.12);  // fingers splay open
+    const grab=pulse(st,1.04,1.16,1.46,1.64);   // claws rake inward and clamp
+    const inner=pulse(st,0.86,1.05,1.22,1.42);
+    const land=pulse(st,1.50,1.78,1.92,2.50);
+    const lungeZ=0.78*leap;
+    // coil: crouch back, claws drawn up
+    p.rootY-=0.20*coil; p.rootZ-=0.10*coil; p.rootPitch+=0.10*coil; p.rootYaw+=0.10*coil;
+    p.s1x+=0.06*coil; p.s2x+=0.12*coil; p.chx+=0.12*coil; p.chy-=0.14*coil;
+    p.neckx+=0.10*coil; p.headx-=0.26*coil; p.headz-=0.14*coil;
+    p.jaw=0.10+0.42*coil;
+    p.armRx+=0.10*coil; p.armRy+=0.14*coil; p.armRz-=0.26*coil;
+    p.armLx-=0.10*coil; p.armLy+=0.14*coil; p.armLz-=0.26*coil;
+    p.curlL+=0.30*coil; p.curlR+=0.30*coil;
+    p.footLpitch-=0.08*coil; p.footRpitch-=0.08*coil;
+    p.tailAmp-=0.05*coil; p.tailLift+=0.22*coil;
+    p.tubeFlare-=0.14*coil;
+    // explosive pounce
+    p.rootY+=0.08*leap-0.15*land; p.rootZ+=lungeZ+0.06*land; p.rootPitch-=0.12*leap+0.05*land; p.rootYaw+=0.05*leap;
+    p.rootRoll-=0.03*leap;
+    p.s2x-=0.14*leap+0.08*land; p.chx-=0.09*leap+0.09*land; p.chy+=0.24*leap;
+    p.neckx-=0.06*leap; p.headx+=0.02*leap-0.2*land; p.headz-=0.10*leap;
+    p.jaw=0.06+0.35*coil+0.92*leap-0.02*land; p.innerOut=1.05*inner;
+    // both arms thrust forward; claws splay open, then rake inward and clamp shut like grabbing prey
+    p.handW=strike*0.9;
+    const fwd=lungeZ*0.90;
+    p.rootPitch+=0.14*strike+0.06*grab; p.chx+=0.06*strike;
+    p.armLx=-0.42-0.34*strike+0.40*grab; p.armRx=0.42+0.34*strike-0.40*grab;
+    p.armLy=0.64+0.48*strike-0.08*grab-0.10*land; p.armRy=p.armLy;
+    p.armLz+=fwd+0.55*strike+0.35*reach+0.25*grab;
+    p.armRz+=fwd+0.58*strike+0.38*reach+0.22*grab;
+    p.curlL=0.42-0.42*reach+1.15*grab; p.curlR=0.62-0.55*reach+1.10*grab;
+    // wrist roll as the claws hook inward
+    p.handLx+=0.35*reach+0.30*grab; p.handRx+=0.35*reach+0.30*grab;
+    p.handLz-=0.20*reach+0.50*grab; p.handRz+=0.20*reach+0.50*grab;
+    // feet leave the stage during the pounce
+    p.footLy+=0.26*leap; p.footLz+=0.24*leap; p.footLpitch+=0.45*leap;
+    p.footRy+=0.20*leap; p.footRz+=0.36*leap; p.footRpitch+=0.5*leap;
+    p.toeL+=0.25*leap; p.toeR+=0.25*leap;
+    p.footLy-=0.025*land; p.footRy-=0.025*land;
+    p.tailAmp+=0.26*leap; p.tailLift-=0.10*leap; p.tailSpeed=1.5+1.6*leap; p.tailPhase+=0.9*leap;
+    p.tubeFlare+=0.22*leap; p.tubeSway+=0.28*leap;
+    return p;
+  }
+
+  function targetPose(){
+    const t=state.time, st=state.stageT;
+    if(state.mode==='stalk') return poseStalk(t,st);
+    if(state.mode==='roar') return poseRoar(t,st);
+    if(state.mode==='lunge') return poseLunge(t,st);
+    return poseIdle(t);
+  }
+
+  /* ---------- apply pose to skeleton ---------- */
+  function qSpine(x,z,y){ return Q.mul(Q.qy(y||0), Q.mul(Q.qx(x||0), Q.qz(z||0))); }
+  function updateSkeleton(t){
+    // root
+    const qRoot=Q.mul(Q.qy(P.rootYaw), Q.mul(Q.qx(P.rootPitch), Q.qz(P.rootRoll)));
+    fk(B.root,qRoot);
+    // spine
+    fk(B.spine1,qSpine(P.s1x,P.s1z,P.s1y));
+    fk(B.spine2,qSpine(P.s2x,P.s2z,P.s2y));
+    fk(B.chest,qSpine(P.chx,P.chz,P.chy));
+    fk(B.neck,qSpine(P.neckx,P.neckz,P.necky));
+    // head deltas act in neck-local axes: +pitch raises the snout, +yaw turns toward its right
+    fk(B.head,Q.mul(Q.qy(P.headz),Q.mul(Q.qx(-P.headx),Q.qz(P.heady))));
+    // jaw opens toward local -Z; add a little lateral flex
+    fk(B.jaw,Q.mul(Q.qx(-P.jaw),Q.qz(0.035*Math.sin(t*2.0)*P.jaw*0.4+0.02*P.jaw)));
+    // inner jaw slides out forward and down in head-local space
+    fk(B.innerJaw,Q.qx(-0.05*P.innerOut), V.add(boneDefs[B.innerJaw].localPos,[0,0.62*P.innerOut,-0.17*P.innerOut]));
+
+    // dorsal tubes
+    TUBE_DEFS.forEach((td,i)=>{
+      const idx=B[td.name];
+      const sway=P.tubeSway;
+      const q=Q.mul(Q.qy(0.05*sway*Math.sin(t*1.3+i*1.7)),
+        Q.mul(Q.qx(0.07*sway*Math.sin(t*1.05+i*1.2)+0.05*P.tubeFlare),
+               Q.qz(0.075*P.tubeFlare*((i&1)?1.0:-1.0)+0.055*sway*Math.sin(t*0.9+i*0.8))));
+      fk(idx,q);
+    });
+
+    // arms (2-bone IK + oriented hand + FK fingers)
+    SIDES.forEach(({s,n})=>{
+      const iU=B['upperArm'+n], iF=B['forearm'+n], iH=B['hand'+n];
+      const A=M4.point(worldM[boneDefs[iU].parent],boneDefs[iU].localPos);
+      const T=[P['arm'+n+'x'],P['arm'+n+'y'],P['arm'+n+'z']];
+      const pole=[s*P.armPoleX,P.armPoleY,P.armPoleZ];
+      const r=solveIK(A,T,L1,L2,pole);
+      const qU=Q.basis(r.dirU,[0,0,1]), qL=Q.basis(r.dirL,[0,0,1]);
+      worldQ[iU]=qU; worldP[iU]=A; worldM[iU]=Q.toM4(qU,A);
+      worldQ[iF]=qL; worldP[iF]=r.B; worldM[iF]=Q.toM4(qL,r.B);
+      // hand continues the forearm with local pitch/yaw/roll
+      const qHd=Q.mul(Q.qy(P['hand'+n+'y']),Q.mul(Q.qx(P['hand'+n+'x']),Q.qz(P['hand'+n+'z'])));
+      let qH=Q.mul(qL,qHd);
+      // optional world-space claw-hand orientation (palm down, digits forward/out)
+      if(P.handW>0.001) qH=Q.nlerp(qH,Q.mul(Q.basis([s*0.36,-0.10,1.0],[0,1,0]),qHd),P.handW);
+      const wrist=r.C;
+      worldQ[iH]=qH; worldP[iH]=wrist; worldM[iH]=Q.toM4(qH,wrist);
+      // digits
+      for(let d=0;d<DIGITS.length;d++){
+        const iA=B['f'+n+d+'a'], iB=B['f'+n+d+'b'];
+        const tw=0.045*Math.sin(t*(1.9+d*0.23)+(d*1.7)+(n==='L'?0.0:1.1));
+        const curl=P['curl'+n]+tw+(d===3?-0.10:0)+(d===0?0.05:0);
+        fk(iA,Q.qx(-curl*0.95));
+        fk(iB,Q.qx(-curl*1.35+(d===3?0.1:0)));
+      }
+    });
+
+    // legs (2-bone IK + oriented foot + FK toe)
+    SIDES.forEach(({s,n})=>{
+      const iT=B['thigh'+n], iS=B['shin'+n], iF=B['foot'+n];
+      const A=M4.point(worldM[boneDefs[iT].parent],boneDefs[iT].localPos);
+      const T=[P['foot'+n+'x'],P['foot'+n+'y'],P['foot'+n+'z']];
+      const pole=[s*P.legPoleX,P.legPoleY,P.legPoleZ];
+      const r=solveIK(A,T,THIGH_LEN,SHIN_LEN,pole);
+      const qU=Q.basis(r.dirU,[0,0,1]), qL=Q.basis(r.dirL,[0,0,1]);
+      worldQ[iT]=qU; worldP[iT]=A; worldM[iT]=Q.toM4(qU,A);
+      worldQ[iS]=qL; worldP[iS]=r.B; worldM[iS]=Q.toM4(qL,r.B);
+      const yaw=P['foot'+n+'yaw'], pitch=P['foot'+n+'pitch'], roll=P['foot'+n+'roll'];
+      const dir=[Math.sin(yaw),0,Math.cos(yaw)];
+      const qF=Q.mul(Q.basis(dir,[0,1,0]),Q.mul(Q.qx(pitch),Q.qy(roll)));
+      worldQ[iF]=qF; worldP[iF]=r.C; worldM[iF]=Q.toM4(qF,r.C);
+      fk(B['toe'+n],Q.qx(-P['toe'+n]));
+    });
+
+    // tail: FK chain with travelling wave
+    const ta=P.tailAmp, tl=P.tailLift, tsp=P.tailSpeed, tph=P.tailPhase;
+    for(let i=0;i<TAIL_N;i++){
+      const u=i/(TAIL_N-1);
+      const wave=ta*Math.sin(t*tsp-i*0.58+tph)*(0.30+0.70*u);
+      const heave=0.045*tl*(0.35+0.65*u)+0.035*ta*Math.sin(t*tsp*1.25-i*0.52+1.1);
+      fk(B['tail'+i],Q.mul(Q.qx(heave),Q.mul(Q.qz(wave),Q.qy(0.3*wave))));
+    }
+    {
+      const u=1.0;
+      const wave=ta*1.0*Math.sin(t*tsp-(TAIL_N-1)*0.58+tph)*1.05;
+      fk(B.tailBlade,Q.mul(Q.qx(0.05*tl+0.04*ta*Math.sin(t*tsp*1.25-3.2)),Q.qz(wave*1.25)));
+    }
+  }
+
+  /* ============================================================
+     RIG OVERLAY GEOMETRY
+     ============================================================ */
+  const rigBoneGeo=(function(){
+    const w=0.085, yw=0.17;
+    const segs=[[[0,0,0],[w,yw,0]],[[0,0,0],[0,yw,w]],[[0,0,0],[-w,yw,0]],[[0,0,0],[0,yw,-w]],
+      [[w,yw,0],[0,1,0]],[[0,yw,w],[0,1,0]],[[-w,yw,0],[0,1,0]],[[0,yw,-w],[0,1,0]]];
+    const arr=[]; segs.forEach(s=>{arr.push(...s[0],...s[1]);});
+    return arr;
+  })();
+  const rigBoneBuf=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,rigBoneBuf); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(rigBoneGeo),gl.STATIC_DRAW);
+  const jointPosBuf=gl.createBuffer();
+  const jointPosData=new Float32Array(NB*3);
+  const RIG_COLORS={
+    root:[0.50,0.98,1.0,0.95], spine:[0.42,0.90,1.0,0.92], head:[1.0,0.72,0.32,0.95],
+    arm:[0.48,0.95,1.0,0.9], hand:[0.58,1.0,0.88,0.88], finger:[0.66,1.0,0.76,0.8],
+    leg:[0.44,0.9,1.0,0.9], tube:[1.0,0.66,0.32,0.82], tail:[0.95,0.50,0.86,0.9]
+  };
+
+  /* ============================================================
+     STATIC SCENE BUFFERS
+     ============================================================ */
+  const quadBuf=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,quadBuf); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,0, 1,-1,0, -1,1,0, 1,1,0]),gl.STATIC_DRAW);
+  const floorBuf=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,floorBuf);
+  {
+    const S=30, y=0, q=[-S,y,-S, S,y,-S, -S,y,S, S,y,S];
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(q),gl.STATIC_DRAW);
+  }
+  const shadowData=new Float32Array(5*4);
+  // dust
+  const PART_N=140;
+  const partPos=new Float32Array(PART_N*3), partSeed=new Float32Array(PART_N);
+  let rs=1337; function rnd(){ rs=(rs*1664525+1013904223)>>>0; return rs/4294967296; }
+  for(let i=0;i<PART_N;i++){
+    const a=rnd()*TAU, r=1.0+rnd()*5.5;
+    partPos[i*3]=Math.cos(a)*r; partPos[i*3+1]=0.15+rnd()*3.3; partPos[i*3+2]=Math.sin(a)*r*0.9;
+    partSeed[i]=rnd();
+  }
+  const partPosBuf=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,partPosBuf); gl.bufferData(gl.ARRAY_BUFFER,partPos,gl.STATIC_DRAW);
+  const partSeedBuf=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,partSeedBuf); gl.bufferData(gl.ARRAY_BUFFER,partSeed,gl.STATIC_DRAW);
+
+  /* ============================================================
+     CAMERA & INPUT
+     ============================================================ */
+  const camera={
+    yaw:0.60, pitch:0.12, dist:5.12, target:[0.10,1.055,0.12],
+    userYaw:0.60, userPitch:0.12, userDist:5.12, autoX:0, autoY:0
+  };
+  let dragging=false, lastX=0, lastY=0;
+  canvas.addEventListener('pointerdown',(e)=>{
+    dragging=true; lastX=e.clientX; lastY=e.clientY; canvas.classList.add('dragging');
+    try{canvas.setPointerCapture(e.pointerId);}catch(_){}
+  });
+  canvas.addEventListener('pointermove',(e)=>{
+    if(!dragging) return;
+    const dx=e.clientX-lastX, dy=e.clientY-lastY; lastX=e.clientX; lastY=e.clientY;
+    camera.userYaw-=dx*0.0052;
+    camera.userPitch=clamp(camera.userPitch+dy*0.0042,-0.03,0.92);
+  });
+  const endDrag=(e)=>{ dragging=false; canvas.classList.remove('dragging'); try{canvas.releasePointerCapture(e.pointerId);}catch(_){} };
+  canvas.addEventListener('pointerup',endDrag); canvas.addEventListener('pointercancel',endDrag);
+  canvas.addEventListener('wheel',(e)=>{
+    e.preventDefault();
+    camera.userDist=clamp(camera.userDist*(1+Math.sign(e.deltaY)*Math.min(0.16,Math.abs(e.deltaY)*0.0012)),3.1,8.8);
+  },{passive:false});
+  canvas.addEventListener('dblclick',()=>{ camera.userYaw=0.60; camera.userPitch=0.12; camera.userDist=5.12; });
+
+  /* ============================================================
+     UI
+     ============================================================ */
+  const statBones=root.querySelector('#statBones');
+  const statMode=root.querySelector('#statMode');
+  const rigBadge=root.querySelector('#rigBadge');
+  const btnRig=root.querySelector('#btnRig'), btnPause=root.querySelector('#btnPause'), btnOrbit=root.querySelector('#btnOrbit');
+  const modeButtons=Array.from(root.querySelectorAll('#modeGroup button'));
+  statBones.textContent=String(NB).padStart(2,'0');
+  const MODE_LABEL={idle:'IDLE',stalk:'STALK',roar:'ROAR',lunge:'LUNGE'};
+  function setMode(m){
+    if(state.mode===m) { state.stageT=0; return; }
+    state.mode=m; state.stageT=0;
+    modeButtons.forEach(b=>b.classList.toggle('on',b.dataset.mode===m));
+    statMode.textContent=MODE_LABEL[m];
+  }
+  function setRig(v){
+    state.rig=v; rigBadge.classList.toggle('on',v); btnRig.classList.toggle('on',v);
+  }
+  function setPaused(v){
+    state.paused=v; btnPause.classList.toggle('pause-on',v);
+    btnPause.innerHTML = v?'<i>Space</i>Resume':'<i>Space</i>Pause';
+  }
+  function setOrbit(v){ state.autoOrbit=v; btnOrbit.classList.toggle('on',v); }
+  modeButtons.forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
+  btnRig.addEventListener('click',()=>setRig(!state.rig));
+  btnPause.addEventListener('click',()=>setPaused(!state.paused));
+  btnOrbit.addEventListener('click',()=>setOrbit(!state.autoOrbit));
+  host.addEventListener('keydown',(e)=>{
+    if(e.repeat) return;
+    const k=e.key.toLowerCase();
+    if(k>='1'&&k<='4'){ setMode(['idle','stalk','roar','lunge'][Number(k)-1]); }
+    else if(k==='r'){ setRig(!state.rig); }
+    else if(k===' '){ e.preventDefault(); setPaused(!state.paused); }
+    else if(k==='a'){ setOrbit(!state.autoOrbit); }
+    else if(k==='escape'){ endDrag({pointerId:-1}); }
+  });
+
+  /* ============================================================
+     RESIZE / RENDER
+     ============================================================ */
+  function resize(){
+    const w=host.clientWidth, h=host.clientHeight;
+    dpr=Math.min(window.devicePixelRatio||1,DPR_CAP);
+    const W=Math.max(1,Math.round(w*dpr)), H=Math.max(1,Math.round(h*dpr));
+    if(canvas.width!==W||canvas.height!==H){ canvas.width=W; canvas.height=H; }
+    cw=W; ch=H;
+  }
+   resize();
+
+  const FOV=37*Math.PI/180;
+  let lastT=performance.now()/1000;
+  let stageLoop={idle:0,stalk:0,roar:4.6,lunge:3.9};
+  let curTime=0;
+
+  function frame(nowMs){
+    requestAnimationFrame(frame);
+    const now=nowMs/1000;
+    let dt=Math.min(0.05,Math.max(0.001,now-lastT)); lastT=now;
+    resize();
+    const simDt=state.paused?0:dt*state.speed;
+    state.time+=simDt;
+    state.stageT+=simDt;
+    if(state.mode==='roar' && state.stageT>stageLoop.roar) state.stageT=0;
+    if(state.mode==='lunge' && state.stageT>stageLoop.lunge) state.stageT=0;
+
+    // pose smoothing
+    const target=targetPose();
+    const alpha=1-Math.exp(-simDt*11.0);
+    if(simDt>0) blendPoseToward(target,alpha);
+
+    updateSkeleton(state.time);
+
+    // camera
+    if(state.autoOrbit && !dragging){
+      camera.autoX += ((0.16*Math.sin(state.time*0.13))-camera.autoX)*(1-Math.exp(-dt*2.0));
+      camera.autoY += ((0.018*Math.sin(state.time*0.17+0.6))-camera.autoY)*(1-Math.exp(-dt*2.0));
+    }
+    camera.yaw=camera.userYaw+camera.autoX;
+    camera.pitch=clamp(camera.userPitch+camera.autoY,-0.03,0.92);
+    camera.dist=camera.userDist;
+    const rootWP=worldP[B.root];
+    const hw=worldP[B.head];
+    const lift=Math.max(0,hw[1]-1.78);
+    const fwd=Math.max(0,hw[2]-0.68);
+    const trackY=clamp((rootWP[1]-0.905)*0.50+lift*0.32,-0.05,0.32);
+    const trackZ=clamp(rootWP[2]*0.18+fwd*0.46,-0.03,0.46);
+    const trackX=-(clamp(fwd*0.30,0,0.28)+clamp(lift*1.30,0,0.38));
+    const camTarget=[camera.target[0]+trackX,camera.target[1]+trackY,camera.target[2]+trackZ];
+    const cp=Math.cos(camera.pitch), sp=Math.sin(camera.pitch);
+    const eye=[camTarget[0]+Math.sin(camera.yaw)*cp*camera.dist, camTarget[1]+sp*camera.dist, camTarget[2]+Math.cos(camera.yaw)*cp*camera.dist];
+    const view=M4.lookAt(eye,camTarget,[0,1,0]);
+    const proj=M4.perspective(FOV,cw/ch,0.08,80);
+    const vp=M4.mul(proj,view);
+
+    gl.viewport(0,0,cw,ch);
+    gl.clearColor(0,0,0,1); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+
+    // ---- background ----
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
+    gl.useProgram(pBG.p);
+    gl.uniform1f(pBG.u.uTime,state.time); gl.uniform2f(pBG.u.uRes,cw,ch);
+    bindBufferToAttr(quadBuf,0,3);
+    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+
+    // ---- floor ----
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(pFloor.p);
+    gl.uniformMatrix4fv(pFloor.u.uViewProj,false,vp);
+    gl.uniform3f(pFloor.u.uCam,eye[0],eye[1],eye[2]);
+    // shadows: body, chest, feet, tail tip
+    {
+      const rp=worldP[B.root];
+      const cpP=worldP[B.chest];
+      const tipP=worldP[B.tailBlade];
+      const feet=[[P.footLx,P.footLz,P.footLy],[P.footRx,P.footRz,P.footRy]];
+      const rr=[Math.max(0.45,0.92-0.35*Math.max(0,rp[1]-0.92)), 0.44, 0.40,0.40, 0.36];
+      shadowData[0]=rp[0]; shadowData[1]=rp[2]-0.05; shadowData[2]=rr[0]; shadowData[3]=clamp(0.62-(rp[1]-0.88)*0.5,0.25,0.68);
+      shadowData[4]=cpP[0]; shadowData[5]=cpP[2]; shadowData[6]=rr[1]; shadowData[7]=clamp(0.32-(rp[1]-0.92)*0.3,0.1,0.36);
+      for(let i=0;i<2;i++){
+        const f=feet[i]; const h=f[2];
+        shadowData[(i+2)*4]=f[0]; shadowData[(i+2)*4+1]=f[1]; shadowData[(i+2)*4+2]=rr[i+2];
+        shadowData[(i+2)*4+3]=clamp(0.55-(h-0.112)*2.2,0.08,0.55);
+      }
+      shadowData[16]=tipP[0]*0.8; shadowData[17]=tipP[2]; shadowData[18]=0.32; shadowData[19]=clamp(0.26-(Math.max(0,worldP[B.tail0][1]-0.95))*0.3,0.02,0.26);
+      gl.uniform4fv(pFloor.u.uShadow,shadowData);
+    }
+    bindBufferToAttr(floorBuf,0,3);
+    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+
+    // ---- creature ----
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
+    gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(gl.CCW);
+    gl.disable(gl.BLEND);
+    gl.useProgram(pCre.p);
+    gl.uniformMatrix4fv(pCre.u.uViewProj,false,vp);
+    gl.uniform3f(pCre.u.uCam,eye[0],eye[1],eye[2]);
+    for(let i=0;i<NB;i++){
+      const q=worldQ[i], w=worldP[i];
+      boneQData[i*4]=q[0]; boneQData[i*4+1]=q[1]; boneQData[i*4+2]=q[2]; boneQData[i*4+3]=q[3];
+      boneTData[i*3]=w[0]; boneTData[i*3+1]=w[1]; boneTData[i*3+2]=w[2];
+    }
+    gl.uniform4fv(pCre.u.uBQ,boneQData);
+    gl.uniform3fv(pCre.u.uBT,boneTData);
+    bindBufferToAttr(body.bPos,0,3);
+    gl.bindBuffer(gl.ARRAY_BUFFER,body.bNrm); gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1,3,gl.SHORT,true,0,0);
+    gl.bindBuffer(gl.ARRAY_BUFFER,body.bSh); gl.enableVertexAttribArray(2);
+    gl.vertexAttribPointer(2,1,gl.UNSIGNED_BYTE,true,0,0);
+    gl.bindBuffer(gl.ARRAY_BUFFER,body.bBM); gl.enableVertexAttribArray(3);
+    gl.vertexAttribPointer(3,2,gl.UNSIGNED_BYTE,false,0,0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,body.bIdx);
+    gl.drawElements(gl.TRIANGLES,body.count,body.type,0);
+
+    // ---- dust ----
+    gl.disable(gl.CULL_FACE); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
+    gl.useProgram(pPart.p);
+    gl.uniformMatrix4fv(pPart.u.uViewProj,false,vp);
+    gl.uniform1f(pPart.u.uTime,state.time); gl.uniform1f(pPart.u.uDpr,dpr);
+    bindBufferToAttr(partPosBuf,0,3); bindBufferToAttr(partSeedBuf,1,1);
+    gl.drawArrays(gl.POINTS,0,PART_N);
+
+    // ---- rig x-ray ----
+    if(state.rig){
+      gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA,gl.ONE); // additive
+      gl.useProgram(pRig.p);
+      gl.uniformMatrix4fv(pRig.u.uViewProj,false,vp);
+      bindBufferToAttr(rigBoneBuf,0,3);
+      for(let i=0;i<NB;i++){
+        const b=boneDefs[i]; const c=RIG_COLORS[b.type]||RIG_COLORS.spine;
+        const len=Math.max(0.045,b.length);
+        const model=M4.scaled(worldM[i],len*1.02);
+        gl.uniformMatrix4fv(pRig.u.uModel,false,model);
+        gl.uniform4f(pRig.u.uColor,c[0]*1.4,c[1]*1.4,c[2]*1.4,c[3]);
+        gl.drawArrays(gl.LINES,0,16);
+      }
+      // joint dots
+      for(let i=0;i<NB;i++){ jointPosData[i*3]=worldP[i][0]; jointPosData[i*3+1]=worldP[i][1]; jointPosData[i*3+2]=worldP[i][2]; }
+      gl.useProgram(pRigPt.p);
+      gl.uniformMatrix4fv(pRigPt.u.uViewProj,false,vp);
+      gl.uniform1f(pRigPt.u.uPx,4.2*dpr);
+      gl.uniform4f(pRigPt.u.uColor,1.0,0.82,0.46,0.95);
+      gl.bindBuffer(gl.ARRAY_BUFFER,jointPosBuf); gl.bufferData(gl.ARRAY_BUFFER,jointPosData,gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
+      gl.drawArrays(gl.POINTS,0,NB);
+      // IK target rings (crosses) at wrists and ankles
+      gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+    }
+    gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST);
+  }
+  requestAnimationFrame(frame);
+
+  // tiny debug hook used for automated visual checks (harmless in normal use)
+  function snap(mode, st, t){
+    if(state.mode!==mode){ state.mode=mode; modeButtons.forEach(b=>b.classList.toggle('on',b.dataset.mode===mode)); statMode.textContent=MODE_LABEL[mode]; }
+    state.stageT=st; state.time=(t===undefined?st:t);
+    const tp=targetPose(); POSE_KEYS.forEach(k=>{ P[k]=tp[k]; });
+    updateSkeleton(state.time);
+  }
+  window.__ripmaw = { setMode, setRig, setPaused, setOrbit, snap, state, camera,
+    probe:()=>{ const tip=(n)=>{ const i=B[n]; return V.add(worldP[i], Q.rot(worldQ[i],[0,boneDefs[i].length,0])); }; return {head:worldP[B.head],headTip:tip('head'),jaw:worldP[B.jaw],jawTip:tip('jaw'),chest:worldP[B.chest],root:worldP[B.root],handL:worldP[B.handL],handR:worldP[B.handR],elbowL:worldP[B.forearmL],elbowR:worldP[B.forearmR],shL:worldP[B.upperArmL],shR:worldP[B.upperArmR],footL:worldP[B.footL],footR:worldP[B.footR],kneeL:worldP[B.shinL],kneeR:worldP[B.shinR],toeL:tip('toeL'),toeR:tip('toeR'),tipL:tip('fL1b'),tipR:tip('fR1b'),clawL:M4.point(worldM[B['fL1b']],[0,0.248,-0.057]),clawR:M4.point(worldM[B['fR1b']],[0,0.248,-0.057])}; } };
+}
+})(document,document.documentElement);
+</script>
+</body>
+</html>

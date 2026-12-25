@@ -1,0 +1,12 @@
+node_modules
+data
+data-test
+test
+.git
+.gitignore
+.dockerignore
+Dockerfile
+docker-compose.yaml
+*.md
+*.log
+.env
