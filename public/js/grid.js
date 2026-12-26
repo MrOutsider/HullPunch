@@ -43,16 +43,19 @@ export class GridPanel {
    *  cellSize   optional px per cell
    *  onSelect   (item|null) => void — click/tap without drag
    *  onMove     (item, gx, gy, rot) => void|Promise — validated placement
+   *  onCrossGrid (item, targetGridEl, ev, rot) => void — dropped on another [data-hp-grid]
    *  rotatable  show the rotate hint (default true)
    */
-  constructor({ w, h, items, cellSize = CELL, onSelect, onMove, onDropSlot = null, rotateCode = 'KeyR' }) {
+  constructor({ w, h, items, cellSize = CELL, onSelect, onMove, onDropSlot = null, onCrossGrid = null, rotateCode = 'KeyR' }) {
     this.gw = w; this.gh = h;
     this.items = items || [];
     this.cell = cellSize;
     this.onSelect = onSelect;
     this.onMove = onMove;
     this.onDropSlot = onDropSlot;
+    this.onCrossGrid = onCrossGrid;
     this.rotateCode = rotateCode || 'KeyR';
+    this._crossEl = null;
     this.selected = null;
     this.drag = null;
     this.root = null;
@@ -174,6 +177,22 @@ export class GridPanel {
     this._bound = false;
     this.drag = null;
     this.setDropSlotHighlight(null);
+    this.setCrossHighlight(null);
+  }
+
+  // Another grid this drag could be dropped onto (cross-grid transfer).
+  crossTargetAt(e) {
+    if (!this.onCrossGrid || !this.root) return null;
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const g = el && el.closest ? el.closest('[data-hp-grid]') : null;
+    return g && g !== this.root ? g : null;
+  }
+
+  setCrossHighlight(gridEl) {
+    if (this._crossEl === gridEl) return;
+    if (this._crossEl) this._crossEl.classList.remove('drag-over');
+    this._crossEl = gridEl;
+    if (gridEl) gridEl.classList.add('drag-over');
   }
 
   dropSlotAt(e) {
@@ -224,6 +243,15 @@ export class GridPanel {
     const dx = e.clientX - d.startX, dy = e.clientY - d.startY;
     if (!d.moved && Math.hypot(dx, dy) < 5) return;
     d.moved = true;
+    const cross = this.crossTargetAt(e);
+    if (cross) {
+      // Hovering another grid: park the block, hide the ghost, highlight the target.
+      this.setCrossHighlight(cross);
+      this.setDropSlotHighlight(null);
+      this.ghost.classList.add('hidden');
+      return;
+    }
+    this.setCrossHighlight(null);
     const rect = this.root.getBoundingClientRect();
     const px = e.clientX - rect.left - d.offX;
     const py = e.clientY - rect.top - d.offY;
@@ -258,9 +286,11 @@ export class GridPanel {
     const d = this.drag;
     if (!d) return;
     const slotEl = d.moved ? this.dropSlotAt(e) : null;
+    const crossEl = !slotEl && d.moved ? this.crossTargetAt(e) : null;
     this.drag = null;
     this.ghost.classList.add('hidden');
     this.setDropSlotHighlight(null);
+    this.setCrossHighlight(null);
     d.blockEl.classList.remove('dragging');
     if (!d.moved) {
       // plain click → select
@@ -272,6 +302,11 @@ export class GridPanel {
     if (slotEl && this.onDropSlot) {
       this.cancelDragToOrigin(d);
       this.onDropSlot(d.item, slotEl.dataset.hpDrop, d.gx, d.gy, d.rot);
+      return;
+    }
+    if (crossEl && this.onCrossGrid) {
+      this.cancelDragToOrigin(d);
+      this.onCrossGrid(d.item, crossEl, e, d.rot);
       return;
     }
     const f = footprint(d.item.def_id, d.rot);
@@ -289,6 +324,7 @@ export class GridPanel {
     this.drag = null;
     this.ghost.classList.add('hidden');
     this.setDropSlotHighlight(null);
+    this.setCrossHighlight(null);
     this.cancelDragToOrigin(d);
   }
 

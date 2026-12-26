@@ -238,13 +238,14 @@ export class Hub {
     cap.appendChild(capFill);
     left.appendChild(el('div', 'ic-meta', `GRID ${bpCells}/${BACKPACK_CELLS} CELLS // WEIGHT ${bpWeight}/${BACKPACK_WEIGHT}`));
     left.appendChild(cap);
-    left.appendChild(el('div', 'tiny', 'Drag items onto weapon, utility or armor slots to equip, or drag equipped gear into the pack to unequip. Right-click or the interact key rotates. Click an item for actions.'));
+    left.appendChild(el('div', 'tiny', 'Drag items onto weapon, utility or armor slots to equip, or drag equipped gear into the pack to unequip. Drag items between the backpack and locker grids to move them. Right-click or the interact key rotates. Click an item for actions.'));
     const bpDetail = el('div', 'grid-detail');
     const bpPanel = new GridPanel({
       w: BACKPACK_GRID_W, h: BACKPACK_GRID_H, items: p.backpack,
       onSelect: (it) => this.renderDetail(bpDetail, it, 'backpack'),
       onMove: (it, gx, gy, rot) => this.gridMove(it, 'backpack', gx, gy, rot),
       onDropSlot: (it, slot) => this.dropOnSlot(it, slot),
+      onCrossGrid: (it, gridEl, ev, rot) => this.crossGridMove(it, gridEl, ev, rot, bpPanel, lPanel),
       rotateCode: getKeybinds(this.settings.keybinds).interact,
     });
     this.grids.push(bpPanel);
@@ -254,13 +255,14 @@ export class Hub {
     left.appendChild(bpDetail);
 
     right.appendChild(el('div', 'section-title', `PERSONAL LOCKER — ${p.lockerUsed}/${p.player.lockerSlotsMax} CELLS`));
-    right.appendChild(el('div', 'tiny', 'Drag to rearrange. Click an item for actions.'));
+    right.appendChild(el('div', 'tiny', 'Drag to rearrange, or drag items over to the backpack grid to pack them. Click an item for actions.'));
     const lDetail = el('div', 'grid-detail');
     const lg = p.lockerGrid || { w: LOCKER_GRID_W, h: 3 };
     const lPanel = new GridPanel({
       w: lg.w, h: lg.h, items: p.locker,
       onSelect: (it) => this.renderDetail(lDetail, it, 'locker'),
       onMove: (it, gx, gy, rot) => this.gridMove(it, 'locker', gx, gy, rot),
+      onCrossGrid: (it, gridEl, ev, rot) => this.crossGridMove(it, gridEl, ev, rot, bpPanel, lPanel),
       rotateCode: getKeybinds(this.settings.keybinds).interact,
     });
     this.grids.push(lPanel);
@@ -271,6 +273,23 @@ export class Hub {
     if (!p.locker.length) right.appendChild(el('div', 'tiny', 'Locker empty. Loot lockers in the derelict and extract to fill it.'));
     cols.appendChild(left); cols.appendChild(right);
     root.appendChild(cols);
+  }
+
+  // Drag an item out of one grid and drop it on the other (locker <-> backpack).
+  // The server re-validates space, weight and slot rules; errors re-render the hub.
+  crossGridMove(item, targetGridEl, ev, rot, bpPanel, lPanel) {
+    const which = targetGridEl.dataset.hpGrid;
+    const panel = which === 'backpack' ? bpPanel : lPanel;
+    if (!panel) return;
+    const dest = which === 'backpack' ? 'backpack' : 'locker';
+    const cell = panel.cell || 40;
+    const f = footprint(item.def_id, rot);
+    const rect = targetGridEl.getBoundingClientRect();
+    let gx = Math.round((ev.clientX - rect.left) / cell - f.w / 2);
+    let gy = Math.round((ev.clientY - rect.top) / cell - f.h / 2);
+    gx = Math.max(0, Math.min(panel.gw - f.w, gx));
+    gy = Math.max(0, Math.min(panel.gh - f.h, gy));
+    this.gridMove(item, dest, gx, gy, rot);
   }
 
   dropOnSlot(item, slot) {
